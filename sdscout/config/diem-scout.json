@@ -1,0 +1,135 @@
+{
+  "ghi_chu": "Bộ chấm scout F-002 (spec 32 §6.4, ADR 0004 D1/D5). Đọc bởi src/soi/. Mọi điểm tối đa là bội của 5 để nửa điểm là bội của 2,5 (điểm scout bước 2,5).",
+  "tieu_chi": {
+    "T1": {
+      "toi_da": 15
+    },
+    "T2": {
+      "toi_da": 15,
+      "nhan_su_du": 30,
+      "diem_kinh_doanh_du": 3,
+      "nhan_su_nua": 10
+    },
+    "T3": {
+      "toi_da": 15,
+      "thieu_du": 5,
+      "thieu_nua": 3
+    },
+    "T4": {
+      "toi_da": 15,
+      "phan_he_du": 3,
+      "phan_he_nua": 1
+    },
+    "T5": {
+      "toi_da": 10,
+      "vi_tri_du": 5,
+      "vi_tri_nua": 1
+    },
+    "T6": {
+      "toi_da": 10,
+      "cung_loai_du": 3,
+      "cung_loai_nua": 1
+    },
+    "T7": {
+      "toi_da": 10
+    },
+    "T8": {
+      "toi_da": 10
+    }
+  },
+  "hang": {
+    "A_tu": 70,
+    "B_tu": 50
+  },
+  "cho_xem_lai_khi_ti_le_suy_luan_tren": 0.5,
+  "cong_loc": {
+    "nhan_su_nho_toi_da": 300,
+    "lon_bi_bo_roi_dau_hieu_toi_thieu": 2,
+    "cua_so_hoat_dong_thang": 12,
+    "cua_so_da_chao_thang": 6,
+    "cua_so_tuyen_dung_thang": 6,
+    "cua_so_than_phien_thang": 12
+  },
+  "web": {
+    "w4_nguong_giay": 4.0,
+    "so_muc_cham": 8
+  },
+  "quet_lai_hang_b_sau_ngay": 90,
+  "soi": {
+    "so_luong_toi_da": 3,
+    "ghi_chu": "so_luong_toi_da: đề xuất của ADR 0004 D7b, security-expert CHƯA soát (T-032); chưa có code dùng. tu_khoa_thu_cong: câu chữ coi là dấu hiệu làm tay trong tin tuyển (R43: phải có trong đoạn trích). ai_ky_tu_theo_loai: trần ký tự đưa vào MỖI lời gọi bước AI theo loại nguồn (đề xuất, chờ T-032). tu_khoa_phan_he: chữ phải có trong đoạn trích để coi là tin tuyển của phân hệ đó (P3 Kho, P4 Thu/Chi).",
+    "tu_khoa_thu_cong": [
+      "excel",
+      "ghi sổ",
+      "sổ sách",
+      "sổ tay",
+      "bằng tay",
+      "thủ công",
+      "nhập liệu",
+      "giấy tờ"
+    ],
+    "ai_ky_tu_theo_loai": {
+      "tin_tuyen_dung_web": 20000,
+      "trang_web": 30000
+    },
+    "tu_khoa_phan_he": {
+      "P3": [
+        "thủ kho",
+        "kho",
+        "nhập hàng",
+        "xuất hàng"
+      ],
+      "P4": [
+        "kế toán",
+        "thu chi",
+        "thu ngân",
+        "công nợ"
+      ]
+    }
+  },
+  "nguon_nuoi_tieu_chi": {
+    "T1": [],
+    "T2": [
+      "maps",
+      "web"
+    ],
+    "T3": [
+      "web"
+    ],
+    "T4": [
+      "tin_tuyen_dung_web",
+      "tin_tuyen_dung_ben_thu_ba",
+      "phan_hoi_danh_gia_maps",
+      "bai_dang_trang_chinh_thuc"
+    ],
+    "T5": [
+      "tin_tuyen_dung_web",
+      "bai_dang_trang_chinh_thuc"
+    ],
+    "T6": [
+      "loi_danh_gia_maps"
+    ],
+    "T7": [
+      "web",
+      "tin_tuyen_dung_web"
+    ],
+    "T8": [
+      "maps",
+      "web"
+    ]
+  },
+  "nguon_nuoi_phan_he": {
+    "P3": [
+      "tin_tuyen_dung_web",
+      "tin_tuyen_dung_ben_thu_ba"
+    ],
+    "P4": [
+      "tin_tuyen_dung_web",
+      "tin_tuyen_dung_ben_thu_ba"
+    ],
+    "P8": [
+      "phan_hoi_danh_gia_maps",
+      "bai_dang_trang_chinh_thuc"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+# Postgres DÙNG-RỒI-BỎ cho kho của trang theo dõi (F-003, ADR 0005 D8). KHÔNG phải sdscout-db (55432), KHÔNG phải Neon.
+# Dữ liệu trên tmpfs: tắt container là mất sạch. Chỉ bind 127.0.0.1:55433. Mật khẩu dưới đây là mật khẩu DEV công khai,
+# không dùng ở đâu khác (kho thật: chủ tự đặt trong SQL Editor của Neon, không nằm trong repo).
+#   docker compose -f ops/docker-compose.trang-dev.yml up -d
+#   # dựng kho (mỗi lần container mới; không bind-mount vì Docker Desktop không luôn thấy thư mục dự án):
+#   docker exec -i sdscout-trang-dev-db psql -v ON_ERROR_STOP=1 -U trang_chu_dev -d trang_dev < web/kho/0001_khoi_tao.up.sql
+#   docker exec -i sdscout-trang-dev-db psql -v ON_ERROR_STOP=1 -U trang_chu_dev -d trang_dev < ops/trang-dev-role.sql
+#   docker compose -f ops/docker-compose.trang-dev.yml down       # bỏ hẳn
+# Env cho `scout day-trang` (đặt SCOUT_ENV_FILE trỏ tới một file riêng, ĐỪNG dùng ~/.config/sdscout/.env):
+#   SCOUT_TRANG_DB_HOST=127.0.0.1  SCOUT_TRANG_DB_PORT=55433  SCOUT_TRANG_DB_NAME=trang_dev
+#   SCOUT_TRANG_DAY_PASSWORD=<mật khẩu dev của trang_day, xem ops/trang-dev-role.sql>  SCOUT_TRANG_DINH_DANH_KEY=<chuỗi bất kỳ ≥ 16 ký tự>
+# Test tích hợp có thể dùng cùng máy chủ này làm "Postgres tạm":
+#   SCOUT_TEST_DATABASE_URL=<postgres://trang_chu_dev:<mật khẩu dev bên dưới>@127.0.0.1:55433/postgres> npm run test:integration
+name: sdscout-trang-dev
+services:
+  sdscout-trang-dev-db:
+    image: postgres:17-alpine
+    container_name: sdscout-trang-dev-db
+    environment:
+      POSTGRES_DB: trang_dev
+      POSTGRES_USER: trang_chu_dev
+      POSTGRES_PASSWORD: ${SCOUT_TRANG_DEV_CHU_MK:-dev-chu-trang}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:55433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

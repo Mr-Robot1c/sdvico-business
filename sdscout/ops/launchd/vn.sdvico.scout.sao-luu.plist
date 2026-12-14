@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Sao lưu DB SDScout hằng ngày 02:30 (giờ máy = giờ VN). Cài: xem docs/app-map/ops/runbook-sao-luu.md.
+     Đường dẫn tuyệt đối vì launchd không có PATH/cwd của shell; đổi nếu repo/node ở chỗ khác. Không chứa bí mật. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>vn.sdvico.scout.sao-luu</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/DUONG/DAN/TOI/sdscout/src/cli/scout.mjs</string>
+    <string>db</string>
+    <string>sao-luu</string>
+  </array>
+  <key>WorkingDirectory</key><string>/DUONG/DAN/TOI/sdscout</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key><string>/Users/TEN_NGUOI_DUNG</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>2</integer>
+    <key>Minute</key><integer>30</integer>
+  </dict>
+  <key>StandardOutPath</key><string>/DUONG/DAN/TOI/sdscout/data/sao-luu.log</string>
+  <key>StandardErrorPath</key><string>/DUONG/DAN/TOI/sdscout/data/sao-luu.log</string>
+  <key>RunAtLoad</key><false/>
+</dict>
+</plist>

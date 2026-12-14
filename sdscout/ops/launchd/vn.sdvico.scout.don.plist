@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- MẪU, CHƯA CÀI: dọn theo hạn lưu (scout don: liên hệ cá nhân 6 tháng, ảnh/phiên AI/file xuất/nhật ký 90 ngày) hằng ngày 03:15 (giờ máy = giờ VN). Chủ duyệt rồi mới cp vào ~/Library/LaunchAgents và launchctl bootstrap (cách làm như plist sao-luu).
+     Đường dẫn tuyệt đối vì launchd không có PATH/cwd của shell; đổi nếu repo/node ở chỗ khác. Không chứa bí mật. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>vn.sdvico.scout.don</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/DUONG/DAN/TOI/sdscout/src/cli/scout.mjs</string>
+    <string>don</string>
+  </array>
+  <key>WorkingDirectory</key><string>/DUONG/DAN/TOI/sdscout</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key><string>/Users/TEN_NGUOI_DUNG</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>3</integer>
+    <key>Minute</key><integer>15</integer>
+  </dict>
+  <key>StandardOutPath</key><string>/DUONG/DAN/TOI/sdscout/data/don.log</string>
+  <key>StandardErrorPath</key><string>/DUONG/DAN/TOI/sdscout/data/don.log</string>
+  <key>RunAtLoad</key><false/>
+</dict>
+</plist>

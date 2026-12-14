@@ -1,0 +1,55 @@
+{
+ "mui_gio": "Asia/Ho_Chi_Minh",
+ "gio_chay": { "tu": "08:00", "den": "21:00" },
+ "maps": {
+  "hl": "vi",
+  "luoi_ban_dau": 4,
+  "zoom_toi_da": 18,
+  "zoom_nho_nhat": 11,
+  "bao_hoa_so_ket_qua": 100,
+  "bao_hoa_neu_khong_thay_cuoi_tu": 20,
+  "loi_suat": { "bat": true, "nguong_moi": 3, "so_lien_tiep": 3, "nguong_chia_o_cha": 5 },
+  "nghi_truy_van_gom_chi_tiet": false,
+  "cuon_toi_da_buoc": 60,
+  "cuon_khong_tang_toi_da": 3,
+  "cuon_buoc_giay": [1.5, 4],
+  "nghi_giua_chi_tiet_giay": [5, 15],
+  "nghi_giua_truy_van_giay": [30, 90],
+  "tran_truy_van_moi_gio": 30,
+  "tran_chi_tiet_moi_ngay": 400,
+  "toi_da_phut_moi_lan": 12,
+  "chi_tiet_cu_hon_ngay": 30,
+  "cho_trang_giay": 20,
+  "cua_so": { "rong": 1440, "cao": 900 },
+  "chieu_rong_khung_ket_qua_px": 1000
+ },
+ "web_co_so": {
+  "nghi_giua_trang_giay": [3, 6],
+  "timeout_giay": 15,
+  "tu_khoa_trang_lien_he": ["liên hệ", "lien he", "lien-he", "lienhe", "contact"],
+  "van_ban_toi_da_ky_tu": 200000
+ },
+ "ten_mien_nen_tang": ["facebook.com", "fb.com", "fb.me", "instagram.com", "zalo.me", "tiktok.com", "youtube.com", "youtu.be", "linktr.ee", "shopee.vn", "google.com", "shopeefood.vn", "foody.vn", "now.vn", "grab.com", "tripadvisor.com", "booking.com", "vncare.net"],
+ "lien_he": {
+  "email_mien_phi": ["gmail.com", "googlemail.com", "yahoo.com", "yahoo.com.vn", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com", "msn.com", "proton.me", "protonmail.com"]
+ },
+ "han_luu": { "lien_he_ca_nhan_thang": 6, "ho_so_soi_thang": null, "ho_so_soi_ghi_chu": "R74 / AC-195: hạn lưu hồ sơ soi + đoạn trích + lần chấm, tính bằng tháng kể từ lần soi GẦN NHẤT của doanh nghiệp. null = CHƯA ĐẶT: scout don không xoá gì của hồ sơ soi và ghi \"chưa đặt hạn lưu hồ sơ soi\". 12 tháng là đề xuất của security-expert, CHỜ chủ + pháp lý (LS-9).", "anh_ngay": 90, "nhat_ky_ngay": 90, "phien_ai_ngay": 90, "file_xuat_ngay": 90, "ban_chup_trang_thang": 12 },
+ "trang_theo_doi": { "bat": false, "day_lien_he": false, "logo_tong_mb": 150 },
+ "thuong_hieu": { "tai_logo": false, "han_tai_tong_giay": 30, "logo_toi_da_kb": 100, "logo_canh_toi_da": 2000, "mau_nguong_xam": 24, "mau_bien_ten": ["--primary", "--primary-color", "--color-primary", "--brand", "--brand-color", "--main-color", "--accent"], "chu_toi_da": 200 },
+ "danh_gia": {
+  "tran_trang_con": 4,
+  "k2_timeout_giay": 15,
+  "k2_thu_lai_sau_phut": 10,
+  "nghi_giua_trang_giay": [3, 6],
+  "man_hinh": { "may_tinh": { "rong": 1440, "cao": 900 }, "dien_thoai": { "rong": 390, "cao": 844 } },
+  "ai_trang_ky_tu": 30000,
+  "ai_timeout_giay": 180,
+  "ai_goi_toi_da_moi_ngay": 800,
+  "ai_goi_toi_da_ghi_chu": "F-12 (security review 33): trần số lời gọi claude -p mỗi ngày (giờ VN), đếm từ nhat_ky loại ai_goi. 800 là ĐỀ XUẤT, chờ chủ duyệt. Chạm trần: lần chạy soi dừng có lý do, doanh nghiệp đang dở ở lại soi dở tới hôm sau.",
+  "hien_cua_so": true
+ },
+ "sao_luu": { "so_ban_giu": 14 },
+ "bi_chan": {
+  "cho_tiep_toi_thieu_gio": 24
+ }
+}

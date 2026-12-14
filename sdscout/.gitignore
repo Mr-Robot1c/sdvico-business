@@ -1,0 +1,15 @@
+# Junction skill per-machine (ai-simple init) — cam commit: git recurse junction = copy = drift
+.claude/skills/
+# Kho nhớ cấp user per-machine (ai-simple init) — gu riêng của user, cấm commit vào repo
+.claude/ai-simple-user
+# Secret — để ngoài repo (security-review F-7 / P-8)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Phụ thuộc + dữ liệu chạy
+node_modules/
+data/
+anh-chup/
+.DS_Store

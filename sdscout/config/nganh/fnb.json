@@ -1,0 +1,472 @@
+{
+  "ma": "fnb",
+  "ten": "F&B (nhà hàng; cà phê, trà sữa; tiệm bánh; tiệc cưới, suất ăn công nghiệp)",
+  "ghi_chu": "Ngành F&B (QD-024, QD-027). Cấu hình cho bộ scout F-002 (spec 32, ADR 0004 D6). loai_hinh_chap_nhan khớp NGUYÊN CỤM cho nhãn lẻ; loai_hinh_bat_dau_bang khớp \"bắt đầu bằng\" (cả cụm đầu, hết từ) cho nhãn con của quán ăn; hai danh sách chưa đủ — sau mỗi lần chạy xem loại hình bị loại \"ngoài ngành\" rồi bổ sung. Từ khoá Maps là bộ chủ đã chốt cho lượt thử; từ khoá đề xuất thêm của ADR 0004 D6 (quán ăn, quán lẩu nướng, trà sữa, tiệm bánh ngọt) CHƯA khai, chờ chủ duyệt. nhom_nganh và mau_nganh để null: chủ CHƯA khai (C1) — máy không mở lượt scout cho tới khi có nhom_nganh (AC-191, H25).",
+  "phan_khuc": [
+    {
+      "ma": "nha-hang",
+      "ten": "Nhà hàng",
+      "tu_khoa_maps": [
+        "nhà hàng"
+      ],
+      "loai_hinh_bat_dau_bang": [
+        "nhà hàng",
+        "quán ăn",
+        "quán lẩu",
+        "quán nướng",
+        "quán cơm",
+        "quán phở",
+        "quán bún",
+        "quán nhậu",
+        "quán bia",
+        "tiệm ăn"
+      ]
+    },
+    {
+      "ma": "ca-phe-tra-sua",
+      "ten": "Quán cà phê, trà sữa",
+      "tu_khoa_maps": [
+        "quán cà phê"
+      ],
+      "loai_hinh_bat_dau_bang": [
+        "quán cà phê",
+        "cửa hàng cà phê",
+        "tiệm cà phê",
+        "quán trà",
+        "cửa hàng trà",
+        "tiệm trà",
+        "quán nước",
+        "quán sinh tố",
+        "quán kem",
+        "quán chè"
+      ]
+    },
+    {
+      "ma": "tiem-banh",
+      "ten": "Tiệm bánh, bánh ngọt",
+      "tu_khoa_maps": [
+        "tiệm bánh"
+      ],
+      "loai_hinh_bat_dau_bang": [
+        "tiệm bánh",
+        "cửa hàng bánh",
+        "hiệu bánh"
+      ]
+    },
+    {
+      "ma": "tiec-cuoi-suat-an",
+      "ten": "Tiệc cưới, suất ăn công nghiệp",
+      "tu_khoa_maps": [
+        "trung tâm tiệc cưới",
+        "suất ăn công nghiệp"
+      ],
+      "loai_hinh_bat_dau_bang": [
+        "trung tâm tổ chức tiệc cưới",
+        "trung tâm tiệc cưới",
+        "địa điểm tổ chức",
+        "dịch vụ ăn uống",
+        "nhà cung cấp dịch vụ ăn uống",
+        "dịch vụ tiệc",
+        "dịch vụ nấu tiệc",
+        "suất ăn"
+      ]
+    }
+  ],
+  "tu_khoa_maps": [
+    "nhà hàng",
+    "quán cà phê",
+    "tiệm bánh",
+    "trung tâm tiệc cưới",
+    "suất ăn công nghiệp"
+  ],
+  "loai_hinh_chap_nhan": [
+    "nhà hàng",
+    "quán ăn",
+    "nhà hàng việt nam",
+    "nhà hàng hải sản",
+    "nhà hàng lẩu",
+    "nhà hàng nướng",
+    "nhà hàng thịt nướng",
+    "nhà hàng nhật bản",
+    "nhà hàng sushi",
+    "nhà hàng hàn quốc",
+    "nhà hàng thịt nướng hàn quốc",
+    "nhà hàng trung quốc",
+    "nhà hàng thái lan",
+    "nhà hàng ý",
+    "nhà hàng pháp",
+    "nhà hàng ấn độ",
+    "nhà hàng chay",
+    "nhà hàng buffet",
+    "nhà hàng tiệc đứng",
+    "nhà hàng bít tết",
+    "nhà hàng pizza",
+    "nhà hàng phục vụ bữa sáng",
+    "nhà hàng gia đình",
+    "nhà hàng thức ăn nhanh",
+    "nhà hàng phở",
+    "quán phở",
+    "nhà hàng mì",
+    "quán mì",
+    "nhà hàng dimsum",
+    "nhà hàng á",
+    "nhà hàng châu á",
+    "nhà hàng âu",
+    "nhà hàng mexico",
+    "nhà hàng gà",
+    "nhà hàng hamburger",
+    "nhà hàng bán đồ ăn mang đi",
+    "nhà hàng cao cấp",
+    "nhà hàng ăn uống cao cấp",
+    "quán nhậu",
+    "quán bia",
+    "nhà hàng bia",
+    "quán bar",
+    "bar",
+    "quán rượu",
+    "quán bar & grill",
+    "quán ăn nhẹ",
+    "quán ăn vặt",
+    "quán ăn bình dân",
+    "tiệm ăn",
+    "quán bánh mì",
+    "cửa hàng bánh mì",
+    "cửa hàng bánh sandwich",
+    "quán cà phê",
+    "cà phê",
+    "tiệm cà phê",
+    "cửa hàng cà phê",
+    "quán cà phê và trà",
+    "quán trà",
+    "tiệm trà",
+    "quán trà sữa",
+    "cửa hàng trà sữa",
+    "cửa hàng trà sữa trân châu",
+    "quán nước ép",
+    "cửa hàng nước ép trái cây",
+    "quán sinh tố",
+    "cửa hàng kem",
+    "quán kem",
+    "cửa hàng tráng miệng",
+    "quán tráng miệng",
+    "quán chè",
+    "tiệm bánh",
+    "tiệm bánh mì",
+    "hiệu bánh",
+    "cửa hàng bánh",
+    "tiệm bánh ngọt",
+    "cửa hàng bánh ngọt",
+    "cửa hàng bánh kem",
+    "tiệm bánh kem",
+    "cửa hàng bánh nướng",
+    "cửa hàng bánh rán",
+    "cửa hàng bánh quy",
+    "bánh ngọt",
+    "trung tâm tiệc cưới",
+    "nhà hàng tiệc cưới",
+    "địa điểm tổ chức tiệc cưới",
+    "địa điểm tổ chức đám cưới",
+    "địa điểm tổ chức sự kiện",
+    "trung tâm hội nghị",
+    "sảnh tiệc",
+    "dịch vụ tiệc cưới",
+    "dịch vụ nấu tiệc",
+    "dịch vụ phục vụ ăn uống",
+    "nhà cung cấp dịch vụ ăn uống",
+    "dịch vụ cung cấp thực phẩm và đồ uống",
+    "công ty cung cấp suất ăn công nghiệp",
+    "suất ăn công nghiệp",
+    "dịch vụ giao đồ ăn",
+    "khu ẩm thực",
+    "restaurant",
+    "cafe",
+    "coffee shop",
+    "bakery",
+    "bubble tea store",
+    "caterer",
+    "wedding venue",
+    "banquet hall",
+    "fast food restaurant",
+    "bar & grill",
+    "dessert shop",
+    "tea house",
+    "quán ăn nhỏ",
+    "nhà hàng cơm",
+    "nhà hàng cho người ăn chay",
+    "nhà hàng điểm tâm",
+    "nhà hàng ăn nhanh",
+    "nhà hàng izakaya",
+    "khu ăn uống",
+    "nhà hàng hỗn hợp",
+    "nhà hàng món yakiniku",
+    "nhà hàng thịt gà",
+    "nhà hàng lai á",
+    "nhà hàng món lẩu",
+    "nhà rượu"
+  ],
+  "loai_hinh_bat_dau_bang": [
+    "nhà hàng",
+    "quán ăn",
+    "quán lẩu",
+    "quán nướng",
+    "quán cơm",
+    "quán phở",
+    "quán bún",
+    "quán nhậu",
+    "quán bia",
+    "tiệm ăn",
+    "quán cà phê",
+    "cửa hàng cà phê",
+    "tiệm cà phê",
+    "quán trà",
+    "cửa hàng trà",
+    "tiệm trà",
+    "quán nước",
+    "quán sinh tố",
+    "quán kem",
+    "quán chè",
+    "tiệm bánh",
+    "cửa hàng bánh",
+    "hiệu bánh",
+    "trung tâm tổ chức tiệc cưới",
+    "trung tâm tiệc cưới",
+    "địa điểm tổ chức",
+    "dịch vụ ăn uống",
+    "nhà cung cấp dịch vụ ăn uống",
+    "dịch vụ tiệc",
+    "dịch vụ nấu tiệc",
+    "suất ăn"
+  ],
+  "khach_la_ca_nhan": true,
+  "nhom_nganh": null,
+  "mau_nganh": null,
+  "ghi_chu_agent_2": "Các khoá dưới đây do Agent 2 dùng (ADR 0003); Agent 1 không đọc.",
+  "dau_hieu_so_hoa": [
+    {
+      "phan_mem": "MISA",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "misa"
+      ]
+    },
+    {
+      "phan_mem": "Base",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "base.vn",
+        "base.vn/",
+        "phần mềm base",
+        "phan mem base"
+      ]
+    },
+    {
+      "phan_mem": "Bravo",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "bravo"
+      ]
+    },
+    {
+      "phan_mem": "KiotViet",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "kiotviet"
+      ]
+    },
+    {
+      "phan_mem": "Sapo",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "sapo.vn",
+        "sapo fnb"
+      ]
+    },
+    {
+      "phan_mem": "iPOS",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "ipos.vn",
+        "ipos"
+      ]
+    },
+    {
+      "phan_mem": "PosApp",
+      "loai": null,
+      "hang_lon": null,
+      "mau": [
+        "posapp"
+      ]
+    }
+  ],
+  "nguong_quy_mo": {
+    "lon": {
+      "chi_nhanh_tu": 3,
+      "nhan_su_tu": 30
+    },
+    "vua": {
+      "chi_nhanh_tu": 2,
+      "nhan_su_tu": 10
+    }
+  },
+  "tu_khoa_trang_con": [
+    "giới thiệu",
+    "về chúng tôi",
+    "hệ thống cửa hàng",
+    "chi nhánh",
+    "thực đơn",
+    "liên hệ",
+    "tuyển dụng"
+  ],
+  "k7": {
+    "chat_mien": [
+      "zalo.me",
+      "chat.zalo.me",
+      "m.me",
+      "messenger.com",
+      "tawk.to",
+      "crisp.chat",
+      "tidio.co",
+      "livechatinc.com",
+      "zdn.vn",
+      "sp.zalo.me",
+      "widget.pancake.vn"
+    ],
+    "dat_lich_tu_khoa": [
+      "đặt bàn",
+      "dat ban",
+      "dat-ban",
+      "datban",
+      "đặt chỗ",
+      "dat cho",
+      "đặt tiệc",
+      "dat tiec",
+      "đặt hàng",
+      "dat hang",
+      "đặt món",
+      "order",
+      "booking",
+      "book now",
+      "reservation"
+    ]
+  },
+  "viec_lam_duoc": {
+    "K1": "Dựng website giới thiệu quán (thực đơn, địa chỉ, giờ mở cửa, đặt bàn) để khách tìm thấy trên Google",
+    "K2": "Khôi phục website đang không truy cập được (kiểm tra tên miền, hosting, chứng chỉ) hoặc dựng lại",
+    "K3": "Cài chứng chỉ HTTPS hợp lệ và tự động chuyển http sang https",
+    "K4": "Làm lại giao diện hiển thị tốt trên điện thoại (không tràn ngang, có khai báo viewport)",
+    "K5": "Đặt số điện thoại rõ ràng, bấm-để-gọi ngay trên trang chủ",
+    "K6": "Tối ưu tốc độ tải trang chủ trên điện thoại (nén ảnh, bỏ script thừa)",
+    "K7": "Thêm nút đặt bàn/đặt hàng trực tuyến và liên kết Zalo/Messenger/chat"
+  },
+  "tu_khoa_muc_khach_hang": [
+    "khách hàng tiêu biểu",
+    "khách hàng của chúng tôi",
+    "đối tác",
+    "dự án tiêu biểu",
+    "câu chuyện khách hàng",
+    "cảm nhận khách hàng",
+    "khách hàng nói về"
+  ],
+  "w6_tu_khoa": [
+    "đặt bàn",
+    "đặt tiệc",
+    "đặt bánh",
+    "đặt hàng",
+    "đặt món",
+    "đặt chỗ",
+    "báo giá",
+    "yêu cầu báo giá",
+    "nhận báo giá"
+  ],
+  "w7_tu_khoa": [
+    "tra cứu đơn hàng",
+    "tra cứu đơn",
+    "theo dõi đơn hàng",
+    "kiểm tra đơn hàng",
+    "tra cứu công nợ",
+    "công nợ"
+  ],
+  "tu_bo_khi_so_ten": [
+    "nhà hàng",
+    "quán",
+    "tiệm",
+    "cửa hàng",
+    "chi nhánh",
+    "cơ sở",
+    "trung tâm",
+    "cafe",
+    "coffee",
+    "cà phê",
+    "công ty",
+    "tnhh",
+    "quận",
+    "phường",
+    "đường",
+    "thành phố",
+    "hcm",
+    "sài gòn"
+  ],
+  "trang_con_theo_muc_dich": [
+    {
+      "muc_dich": "tuyen_dung",
+      "tu_khoa": [
+        "tuyển dụng",
+        "tuyen dung",
+        "việc làm",
+        "viec lam",
+        "careers",
+        "jobs"
+      ]
+    },
+    {
+      "muc_dich": "lien_he",
+      "tu_khoa": [
+        "liên hệ",
+        "lien he",
+        "contact"
+      ]
+    },
+    {
+      "muc_dich": "tin_tuc",
+      "tu_khoa": [
+        "tin tức",
+        "tin tuc",
+        "khuyến mãi",
+        "khuyen mai",
+        "blog",
+        "news",
+        "ưu đãi"
+      ]
+    },
+    {
+      "muc_dich": "he_thong",
+      "tu_khoa": [
+        "hệ thống cửa hàng",
+        "hệ thống nhà hàng",
+        "chi nhánh",
+        "giới thiệu",
+        "về chúng tôi",
+        "about"
+      ]
+    }
+  ],
+  "w9_tu_khoa": [
+    "đăng nhập",
+    "dang nhap",
+    "login",
+    "đăng nhập thành viên",
+    "cổng khách hàng",
+    "cổng đối tác",
+    "cổng nhân viên",
+    "nhân viên",
+    "quản trị",
+    "admin",
+    "tài khoản của tôi"
+  ]
+}

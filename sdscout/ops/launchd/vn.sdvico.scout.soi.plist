@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- MẪU, CHƯA CÀI, KHÔNG TỰ BẬT: Agent 2 soi web + chấm doanh nghiệp của lượt scout đang chạy, mỗi 30 phút; soi xong doanh nghiệp đang làm rồi mới dừng; đặt Hoàn tất khi lượt đầy đủ. Chủ duyệt rồi mới cp vào ~/Library/LaunchAgents và launchctl bootstrap (cách làm như plist sao-luu). Chỉ chạy khi có lượt scout 'Đang chạy' do chủ mở; không có thì thoát ngay.
+     Đường dẫn tuyệt đối vì launchd không có PATH/cwd của shell; đổi nếu repo/node ở chỗ khác. Không chứa bí mật (mật khẩu DB / khoá HMAC đọc từ file env của SDScout). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>vn.sdvico.scout.soi</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/DUONG/DAN/TOI/sdscout/src/cli/scout.mjs</string>
+    <string>chay</string>
+    <string>soi</string>
+  </array>
+  <key>WorkingDirectory</key><string>/DUONG/DAN/TOI/sdscout</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>HOME</key><string>/Users/TEN_NGUOI_DUNG</string>
+  </dict>
+  <key>StartInterval</key><integer>1800</integer>
+  <key>StandardOutPath</key><string>/DUONG/DAN/TOI/sdscout/data/soi.log</string>
+  <key>StandardErrorPath</key><string>/DUONG/DAN/TOI/sdscout/data/soi.log</string>
+  <key>RunAtLoad</key><false/>
+</dict>
+</plist>

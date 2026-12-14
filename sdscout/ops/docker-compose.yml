@@ -1,0 +1,27 @@
+# Postgres RIÊNG của SDScout (QD-018). KHÔNG đụng container supabase-*.
+# Cổng 55432 chỉ bind 127.0.0.1 (cổng 5432/6543 do Supabase giữ). Mật khẩu lấy từ file env NGOÀI repo:
+#   docker compose --env-file ~/.config/sdscout/.env -f ops/docker-compose.yml up -d
+# (hoặc `scout db up`, tự sinh file env nếu chưa có).
+name: sdscout
+services:
+  sdscout-db:
+    image: postgres:17-alpine
+    container_name: sdscout-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SCOUT_DB_NAME:-sdscout}
+      POSTGRES_USER: ${SCOUT_DB_ADMIN_USER:-scout_admin}
+      POSTGRES_PASSWORD: ${SCOUT_DB_ADMIN_PASSWORD:?chạy "scout db up" để tạo file env}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${SCOUT_DB_PORT:-55432}:5432"
+    volumes:
+      - sdscout-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  sdscout-db-data:
+    name: sdscout-db-data

@@ -1,0 +1,22 @@
+{
+  "name": "sdscout",
+  "version": "0.1.0",
+  "description": "SDScout: máy tìm khách tiềm năng theo ngành trên Google Maps (GĐ1: Agent 1 tìm cơ sở + liên hệ)",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "scout": "./src/cli/scout.mjs"
+  },
+  "scripts": {
+    "scout": "node src/cli/scout.mjs",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.mjs\""
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "playwright": "^1.66.0"
+  }
+}

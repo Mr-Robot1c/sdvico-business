@@ -1,0 +1,131 @@
+{
+ "ma": "nha-khoa",
+ "ten": "Nha khoa",
+ "tu_khoa_maps": [
+  "nha khoa",
+  "phòng khám nha khoa",
+  "niềng răng",
+  "trồng răng implant",
+  "bọc răng sứ"
+ ],
+ "loai_hinh_chap_nhan": [
+  "nha khoa",
+  "phòng khám nha khoa",
+  "bác sĩ nha khoa",
+  "phòng khám răng",
+  "phòng khám răng hàm mặt",
+  "nha sĩ",
+  "nha khoa thẩm mỹ",
+  "phòng khám nha khoa thẩm mỹ",
+  "phòng khám trồng răng",
+  "phòng khám niềng răng",
+  "bác sĩ nha khoa tổng quát",
+  "trung tâm nha khoa",
+  "viện nha khoa",
+  "dentist office",
+  "dental",
+  "phòng khám chỉnh nha",
+  "bác sĩ chỉnh nha",
+  "bác sĩ phẫu thuật răng",
+  "bác sĩ phẫu thuật miệng",
+  "phẫu thuật răng miệng",
+  "dịch vụ cấy ghép răng",
+  "cấy ghép răng",
+  "bệnh viện răng hàm mặt",
+  "răng hàm mặt",
+  "dentist",
+  "dental clinic",
+  "orthodontist",
+  "oral surgeon",
+  "dental implants provider"
+ ],
+ "khach_la_ca_nhan": true,
+ "ghi_chu_agent_2": "Các khoá dưới đây do Agent 2 dùng (ADR 0003); Agent 1 không đọc.",
+ "dau_hieu_so_hoa": [
+  {
+   "phan_mem": "MISA",
+   "mau": [
+    "misa"
+   ]
+  },
+  {
+   "phan_mem": "Base",
+   "mau": [
+    "base.vn",
+    "base.vn/",
+    "phần mềm base",
+    "phan mem base"
+   ]
+  },
+  {
+   "phan_mem": "Bravo",
+   "mau": [
+    "bravo"
+   ]
+  }
+ ],
+ "nguong_quy_mo": {
+  "lon": {
+   "chi_nhanh_tu": 3,
+   "nhan_su_tu": 10
+  },
+  "vua": {
+   "chi_nhanh_tu": 2,
+   "nhan_su_tu": 4
+  }
+ },
+ "tu_khoa_trang_con": [
+  "giới thiệu",
+  "đội ngũ",
+  "bác sĩ",
+  "chi nhánh",
+  "dịch vụ",
+  "liên hệ",
+  "tuyển dụng"
+ ],
+ "k7": {
+  "chat_mien": [
+   "zalo.me",
+   "chat.zalo.me",
+   "m.me",
+   "messenger.com",
+   "tawk.to",
+   "crisp.chat",
+   "tidio.co",
+   "livechatinc.com",
+   "zdn.vn",
+   "sp.zalo.me",
+   "widget.pancake.vn"
+  ],
+  "dat_lich_tu_khoa": [
+   "đặt lịch",
+   "dat lich",
+   "dat-lich",
+   "datlich",
+   "đặt hẹn",
+   "dat hen",
+   "booking",
+   "book now",
+   "hẹn khám",
+   "hen kham"
+  ]
+ },
+ "viec_lam_duoc": {
+  "K1": "Dựng website giới thiệu phòng khám (dịch vụ, bác sĩ, địa chỉ, đặt lịch) để khách tìm thấy trên Google",
+  "K2": "Khôi phục website đang không truy cập được (kiểm tra tên miền, hosting, chứng chỉ) hoặc dựng lại",
+  "K3": "Cài chứng chỉ HTTPS hợp lệ và tự động chuyển http sang https",
+  "K4": "Làm lại giao diện hiển thị tốt trên điện thoại (không tràn ngang, có khai báo viewport)",
+  "K5": "Đặt số điện thoại rõ ràng, bấm-để-gọi ngay trên trang chủ",
+  "K6": "Tối ưu tốc độ tải trang chủ trên điện thoại (nén ảnh, bỏ script thừa)",
+  "K7": "Thêm nút đặt lịch hẹn trực tuyến và liên kết Zalo/Messenger/chat"
+ },
+ "tu_khoa_muc_khach_hang": [
+  "khách hàng tiêu biểu",
+  "khách hàng của chúng tôi",
+  "đối tác",
+  "dự án tiêu biểu",
+  "câu chuyện khách hàng",
+  "cảm nhận khách hàng",
+  "khách hàng nói về"
+ ]
+}
