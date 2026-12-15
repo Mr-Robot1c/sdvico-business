@@ -31,7 +31,7 @@
   "tu_khoa_trang_lien_he": ["liên hệ", "lien he", "lien-he", "lienhe", "contact"],
   "van_ban_toi_da_ky_tu": 200000
  },
- "ten_mien_nen_tang": ["facebook.com", "fb.com", "fb.me", "instagram.com", "zalo.me", "tiktok.com", "youtube.com", "youtu.be", "linktr.ee", "shopee.vn", "google.com", "shopeefood.vn", "foody.vn", "now.vn", "grab.com", "tripadvisor.com", "booking.com", "vncare.net"],
+ "ten_mien_nen_tang": ["facebook.com", "fb.com", "fb.me", "m.me", "messenger.com", "wa.me", "t.me", "instagram.com", "zalo.me", "tiktok.com", "youtube.com", "youtu.be", "linktr.ee", "shopee.vn", "google.com", "shopeefood.vn", "foody.vn", "now.vn", "grab.com", "tripadvisor.com", "booking.com", "vncare.net"],
  "lien_he": {
   "email_mien_phi": ["gmail.com", "googlemail.com", "yahoo.com", "yahoo.com.vn", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com", "msn.com", "proton.me", "protonmail.com"]
  },
