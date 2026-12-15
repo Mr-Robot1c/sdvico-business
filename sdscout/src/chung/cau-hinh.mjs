@@ -80,12 +80,24 @@ export function kiemKhuVuc(c, ma) {
   return c;
 }
 
+// Điểm của mục tiêu kết quả: 0–100, bội của 2,5 (cùng bước với điểm scout, lan_cham.diem_scout) — R114, R116.
+export const laDiemMucTieuHopLe = (d) => laSo(d) && d >= 0 && d <= 100 && Math.abs(d / 2.5 - Math.round(d / 2.5)) < 1e-9;
+
+// R114: muc_tieu_ket_qua.so_doanh_nghiep = null (không mục tiêu, chạy tới đầy đủ) hoặc số nguyên >= 1; diem_scout_tu bội của 2,5 trong 0–100. Thiếu cả khối = không mục tiêu.
+function kiemMucTieuKetQua(m) {
+  if (m === undefined) return;
+  can(m && typeof m === 'object', 'scout.json: muc_tieu_ket_qua phải là đối tượng { so_doanh_nghiep, diem_scout_tu }');
+  can(m.so_doanh_nghiep === null || (Number.isInteger(m.so_doanh_nghiep) && m.so_doanh_nghiep >= 1), 'scout.json: muc_tieu_ket_qua.so_doanh_nghiep phải là null (không mục tiêu) hoặc số nguyên >= 1');
+  can(laDiemMucTieuHopLe(m.diem_scout_tu), `scout.json: muc_tieu_ket_qua.diem_scout_tu phải trong 0–100 và là bội của 2,5 (điểm scout bước 2,5), nhận ${m.diem_scout_tu}`);
+}
+
 export function kiemScout(c) {
   can(c.mui_gio === 'Asia/Ho_Chi_Minh', 'scout.json: mui_gio phải là Asia/Ho_Chi_Minh');
   can(/^\d{1,2}:\d{2}$/.test(c.gio_chay?.tu) && /^\d{1,2}:\d{2}$/.test(c.gio_chay?.den), 'scout.json: gio_chay.tu/den dạng HH:MM');
   const m = c.maps;
   can(m, 'scout.json: thiếu "maps"');
   for (const k of ['cuon_buoc_giay', 'nghi_giua_chi_tiet_giay', 'nghi_giua_truy_van_giay']) can(laKhoang(m[k]), `scout.json: maps.${k} phải là [nhỏ, lớn]`);
+  if (m.tran_truy_van_moi_ngay !== undefined) can(Number.isInteger(m.tran_truy_van_moi_ngay) && m.tran_truy_van_moi_ngay > 0, 'scout.json: maps.tran_truy_van_moi_ngay (khoá tuỳ chọn, không có = không áp) phải là số nguyên dương'); // P-73
   for (const k of ['luoi_ban_dau', 'zoom_toi_da', 'zoom_nho_nhat', 'bao_hoa_so_ket_qua', 'cuon_toi_da_buoc', 'tran_truy_van_moi_gio', 'tran_chi_tiet_moi_ngay', 'toi_da_phut_moi_lan', 'chi_tiet_cu_hon_ngay']) can(laSo(m[k]) && m[k] > 0, `scout.json: maps.${k} phải là số dương`);
   const ls = m.loi_suat;
   can(ls && typeof ls.bat === 'boolean' && laSo(ls.nguong_moi) && laSo(ls.nguong_chia_o_cha) && Number.isInteger(ls.so_lien_tiep) && ls.so_lien_tiep >= 1, 'scout.json: maps.loi_suat cần { bat, nguong_moi, so_lien_tiep (nguyên >= 1), nguong_chia_o_cha }');
@@ -103,6 +115,9 @@ export function kiemScout(c) {
   can(['lien_he_ca_nhan_thang', 'anh_ngay', 'nhat_ky_ngay', 'phien_ai_ngay', 'file_xuat_ngay'].every((k) => laSo(c.han_luu?.[k]) && c.han_luu[k] > 0), 'scout.json: han_luu thiếu/sai');
   can(c.han_luu.ho_so_soi_thang === null || (Number.isInteger(c.han_luu.ho_so_soi_thang) && c.han_luu.ho_so_soi_thang >= 6), 'scout.json: han_luu.ho_so_soi_thang phải là null (chưa đặt hạn, R74) hoặc số nguyên tháng >= 6 (sàn của hàm dọn ở DB)');
   can(c.trang_theo_doi && typeof c.trang_theo_doi.bat === 'boolean' && typeof c.trang_theo_doi.day_lien_he === 'boolean', 'scout.json: trang_theo_doi cần { bat, day_lien_he } đều là true/false (F-003; mặc định false)');
+  const lh = c.trang_theo_doi.loai_lien_he_day; // QD-047 (khoá tuỳ chọn, không có = ['sdt', 'email']): kho của trang chỉ giữ số điện thoại + email
+  can(lh === undefined || (Array.isArray(lh) && lh.length > 0 && new Set(lh).size === lh.length && lh.every((x) => ['sdt', 'email', 'zalo', 'facebook'].includes(x))), 'scout.json: trang_theo_doi.loai_lien_he_day phải là danh sách KHÔNG rỗng, không trùng, chỉ gồm sdt / email / zalo / facebook (mặc định ["sdt","email"])');
+  can(c.trang_theo_doi.day_w9 === undefined || typeof c.trang_theo_doi.day_w9 === 'boolean', 'scout.json: trang_theo_doi.day_w9 phải là true/false (mặc định false: không đẩy dòng W9 lên trang)');
   can(laSo(c.trang_theo_doi.logo_tong_mb) && c.trang_theo_doi.logo_tong_mb > 0, 'scout.json: trang_theo_doi.logo_tong_mb phải là số > 0 (trần tổng bản sao logo ở trang, MB)');
   const th = c.thuong_hieu;
   can(th && typeof th.tai_logo === 'boolean' && [th.logo_toi_da_kb, th.logo_canh_toi_da, th.chu_toi_da].every((v) => Number.isInteger(v) && v > 0) && th.logo_toi_da_kb <= 100 && th.logo_canh_toi_da <= 2000 && th.chu_toi_da <= 200, 'scout.json: thuong_hieu cần tai_logo (true/false), logo_toi_da_kb <= 100, logo_canh_toi_da <= 2000, chu_toi_da <= 200 (chỉ được hạ, ADR 0005 D12)');
@@ -110,6 +125,8 @@ export function kiemScout(c) {
   can(Number.isInteger(th.mau_nguong_xam) && th.mau_nguong_xam >= 0 && th.mau_nguong_xam <= 24 && Array.isArray(th.mau_bien_ten) && th.mau_bien_ten.every((t) => /^--[A-Za-z0-9_-]{1,40}$/.test(t)), 'scout.json: thuong_hieu.mau_nguong_xam 0..24 và mau_bien_ten là danh sách tên biến CSS dạng --ten');
   can(Number.isInteger(c.han_luu.ban_chup_trang_thang) && c.han_luu.ban_chup_trang_thang >= 1, 'scout.json: han_luu.ban_chup_trang_thang phải là số nguyên tháng >= 1 (hạn lưu bản chụp ở kho của trang)');
   can(laSo(c.bi_chan?.cho_tiep_toi_thieu_gio), 'scout.json: bi_chan.cho_tiep_toi_thieu_gio phải là số');
+  kiemMucTieuKetQua(c.muc_tieu_ket_qua);
+  can(c.chay_nen && Number.isInteger(c.chay_nen.lat_loi_lien_tiep_toi_da) && c.chay_nen.lat_loi_lien_tiep_toi_da >= 1 && laSo(c.chay_nen.buoc_cho_toi_da_giay) && c.chay_nen.buoc_cho_toi_da_giay > 0, 'scout.json: chay_nen cần { lat_loi_lien_tiep_toi_da (nguyên >= 1), buoc_cho_toi_da_giay (> 0) } (R117)');
   return c;
 }
 

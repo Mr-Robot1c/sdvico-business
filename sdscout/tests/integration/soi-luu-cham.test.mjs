@@ -58,15 +58,15 @@ const lienHeDu = async (dnId, luotId) => {
 };
 const cfgChamDu = (mau = 'co') => ({ cfgNganh: { ...cfgNganhGoc, mau_nganh: mau }, cfgDiem, cfgScout });
 
-test('T-023 + QD-030: 0006, 0007, 0008 áp được, có bản lùi riêng; lùi 5 bước (0010…0006) khi đã có dữ liệu rồi áp lại; lùi 0008 dựng lại cấu trúc phiếu cũ RỖNG', opt, async () => {
+test('T-023 + QD-030: 0006, 0007, 0008 áp được, có bản lùi riêng; lùi 6 bước (0011…0006) khi đã có dữ liệu rồi áp lại; lùi 0008 dựng lại cấu trúc phiếu cũ RỖNG', opt, async () => {
   const ten = dsMigration();
   assert.ok(ten.includes('0006_doanh_nghiep_ho_so_soi_lan_cham') && ten.includes('0007_luot_scout_lan_chay_phan_khuc') && ten.includes('0008_go_bo_cham_cu'));
   const t = await taoDbTam();
   try {
     const l = await luotRieng(t);
     await t.admin.query(`INSERT INTO scout.doanh_nghiep (khoa, loai_khoa, ten, nganh) VALUES ('web:x.test','web','X','fnb')`);
-    const lui = await migrateLui(t.admin, { soBuoc: 5 }); // 0010 (F-003 thương hiệu) là bản mới nhất, nên lùi thêm một bước
-    assert.deepEqual(lui, ['0010_thuong_hieu', '0009_luot_day_trang', '0008_go_bo_cham_cu', '0007_luot_scout_lan_chay_phan_khuc', '0006_doanh_nghiep_ho_so_soi_lan_cham']);
+    const lui = await migrateLui(t.admin, { soBuoc: 6 }); // 0011 (R112–R119 chốt sớm, mục tiêu kết quả) là bản mới nhất, nên lùi thêm một bước
+    assert.deepEqual(lui, ['0011_chay_nen_chot_som', '0010_thuong_hieu', '0009_luot_day_trang', '0008_go_bo_cham_cu', '0007_luot_scout_lan_chay_phan_khuc', '0006_doanh_nghiep_ho_so_soi_lan_cham']);
     assert.equal((await t.admin.query(`SELECT to_regclass('scout.doanh_nghiep') AS t`)).rows[0].t, null);
     assert.equal((await t.admin.query(`SELECT count(*)::int n FROM information_schema.columns WHERE table_schema='scout' AND table_name='luot_tim' AND column_name='bo_cham'`)).rows[0].n, 0);
     assert.equal((await t.admin.query(`SELECT count(*)::int n FROM scout.luot_tim WHERE id = $1`, [l])).rows[0].n, 1, 'bảng luot_tim còn nguyên');

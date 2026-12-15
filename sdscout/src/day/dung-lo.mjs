@@ -3,16 +3,25 @@
 // Bản rút gọn là mặc định: không có `lien_he`, `w9`. Doanh nghiệp L4 không có dòng nào ở đâu cả, chỉ có băm trong `thu_hoi.co`.
 import { createHmac } from 'node:crypto';
 import { layBangScout } from '../soi/bang-scout.mjs';
-import { TIEN_TO_BAM, TRAN, laLinkW9, laSdtDaChuanHoa } from '../../web/chung/khuon-lo.mjs';
+import { TIEN_TO_BAM, TRAN, laLinkW9, laSdtDaChuanHoa, chuanLinkMaps, chuanWebCongKhai } from '../../web/chung/khuon-lo.mjs';
 import { layKhoaDinhDanh } from '../chung/env.mjs';
 import { LoiNghiepVu } from './ket-noi-kho.mjs';
-import { napNganh } from '../chung/cau-hinh.mjs';
+import { napNganh, napScout } from '../chung/cau-hinh.mjs';
 
 const KY_TU_CAM = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu; // ký tự điều khiển + đảo chiều chữ viết, viết bằng dạng thoát
 const LY_DO_HIEN_THI = ['L1', 'L3', 'L5'];
 const NHOM_KHACH = ['Ngách', 'Nhỏ', 'Lớn bị bỏ rơi'];
 const TIEU_CHI = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
 const LOAI_LIEN_HE = ['sdt', 'email', 'zalo', 'facebook'];
+
+/** QD-047: kho của trang CHỈ giữ số điện thoại + email (mặc định); Zalo / Facebook / W9 chỉ khi chủ bật tay ở config `trang_theo_doi.loai_lien_he_day`, `day_w9`. */
+export const LOAI_LIEN_HE_DAY_MAC_DINH = ['sdt', 'email'];
+/** Phép đẩy từ khối `trang_theo_doi` của config (thiếu khoá → mặc định chặt). @returns { loai: Set<string>, w9: boolean } */
+export function phepDayTu(cfg) {
+  const ds = Array.isArray(cfg?.loai_lien_he_day) ? cfg.loai_lien_he_day : LOAI_LIEN_HE_DAY_MAC_DINH;
+  return { loai: new Set(ds.filter((x) => LOAI_LIEN_HE.includes(x))), w9: cfg?.day_w9 === true };
+}
+const phepTuCauHinh = () => phepDayTu(napScout().trang_theo_doi);
 
 const bam = (khoa, tienTo, chuoi) => createHmac('sha256', khoa).update(`${tienTo}${chuoi}`).digest('hex').slice(0, 32);
 /** 32 ký tự hex đầu của HMAC-SHA256(khoá, 'dn|' + khoá doanh nghiệp). */
@@ -44,7 +53,7 @@ function giaTriLienHeHopLe(loai, giaTri) {
   return true;
 }
 
-export const thongKeMoi = () => ({ truongBiCat: 0, dongW9Bo: 0, lienHeBo: 0, daLoaiBo: 0, doanhNghiepL4Bo: 0, logoBo: 0 });
+export const thongKeMoi = () => ({ lienHeBoLoai: 0, w9BoLoai: 0, truongBiCat: 0, dongW9Bo: 0, lienHeBo: 0, daLoaiBo: 0, doanhNghiepL4Bo: 0, logoBo: 0, linkBo: 0 });
 
 // Tình trạng MỌI doanh nghiệp (không chỉ của lượt này): nguồn của thu_hoi.co / hien_trang.
 async function docDoanhNghiep(pool) {
@@ -56,7 +65,7 @@ async function docDoanhNghiep(pool) {
 }
 
 /** `thu_hoi` TOÀN CỤC (D5 bước 2) + bảng tra mã → tình trạng. Dùng chung cho lô đẩy và cho việc thu hồi riêng (xoa-lien-he, don, --thu-hoi). */
-export async function dungThuHoi(pool, khoa) {
+export async function dungThuHoi(pool, khoa, phep = phepTuCauHinh()) {
   const dn = await docDoanhNghiep(pool);
   const co = []; const hienTrang = [];
   for (const d of dn) {
@@ -69,11 +78,12 @@ export async function dungThuHoi(pool, khoa) {
   const { rows: lh } = await pool.query(
     `SELECT d.khoa, l.loai, l.gia_tri FROM scout.lien_he l JOIN scout.co_so c ON c.id = l.co_so_id JOIN scout.doanh_nghiep d ON d.id = c.doanh_nghiep_id
       WHERE l.dung_duoc AND d.ly_do_loai IS DISTINCT FROM 'L4'`);
-  for (const r of lh) if (giaTriLienHeHopLe(r.loai, r.gia_tri)) dauVanCon.add(dauVanCua(khoa, r.khoa, r.loai, r.gia_tri));
+  // liên hệ loại KHÔNG được phép đẩy (QD-047) không nằm trong tập này → kho gỡ chúng dù đã đẩy từ lần cũ
+  for (const r of lh) if (phep.loai.has(r.loai) && giaTriLienHeHopLe(r.loai, r.gia_tri)) dauVanCon.add(dauVanCua(khoa, r.khoa, r.loai, r.gia_tri));
   const { rows: w9 } = await pool.query(
     `SELECT d.khoa, k.link FROM scout.ket_luan k JOIN scout.ho_so_soi h ON h.id = k.ho_so_id JOIN scout.doanh_nghiep d ON d.id = h.doanh_nghiep_id
       WHERE k.ma = 'W9' AND d.ly_do_loai IS DISTINCT FROM 'L4'`);
-  for (const r of w9) { const link = chuanLinkW9(r.link); if (link) dauVanCon.add(dauVanCua(khoa, r.khoa, 'w9', link)); }
+  if (phep.w9) for (const r of w9) { const link = chuanLinkW9(r.link); if (link) dauVanCon.add(dauVanCua(khoa, r.khoa, 'w9', link)); }
   // D12: doanh nghiệp (không L4) còn bản sao logo ở Mac mini; logo ở kho của doanh nghiệp ngoài danh sách này bị xoá (xoá theo yêu cầu, `go-logo`, hết hạn lưu).
   const { rows: lg } = await pool.query(
     `SELECT DISTINCT d.khoa FROM scout.logo g JOIN scout.ho_so_soi h ON h.id = g.ho_so_id JOIN scout.doanh_nghiep d ON d.id = h.doanh_nghiep_id WHERE d.ly_do_loai IS DISTINCT FROM 'L4'`);
@@ -94,6 +104,40 @@ async function docThuongHieu(pool, hoSoIds) {
   return { th, logo: new Map(lg.map((r) => [String(r.ho_so_id), r])) };
 }
 
+// Dạng so sánh của một địa chỉ web với giá trị liên hệ Zalo / Facebook (bỏ giao thức, `www.`, tham số, `#`, dấu `/` cuối; chữ thường).
+const dangSoSanhUrl = (u) => String(u ?? '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/s, '').replace(/\/+$/, '');
+
+/**
+ * Hai liên kết công khai của MỖI doanh nghiệp trong lô (34 R123). Cơ sở đại diện = cơ sở có id nhỏ nhất của doanh nghiệp: chính cơ sở cho `scout.doanh_nghiep.ten`
+ * (`gom-doanh-nghiep.mjs`: `coSoIds[0]` sau `ORDER BY c.id`) và cho `link_maps`. `web_url` = web công khai của cơ sở đầu tiên (theo id) có web hợp lệ — cùng luật với `chonCoSoSoi` ở chay-soi.mjs.
+ * Sai khuôn (không https, link Maps ngoài Google, IP / nội bộ, web là mạng xã hội hoặc trùng liên hệ Zalo / Facebook) → null, đếm vào `tk.linkBo`; lô vẫn đi.
+ * @returns Map<doanh_nghiep_id, {link_maps, web_url}>
+ */
+async function docLinkDoanhNghiep(pool, dnIds, tk, nenTang) {
+  const kq = new Map();
+  if (!dnIds.length) return kq;
+  const { rows: cs } = await pool.query('SELECT id, doanh_nghiep_id, link_maps, web_url FROM scout.co_so WHERE doanh_nghiep_id = ANY($1::bigint[]) ORDER BY doanh_nghiep_id, id', [dnIds]);
+  const { rows: lh } = await pool.query(`SELECT co_so_id, gia_tri FROM scout.lien_he l WHERE l.loai IN ('facebook', 'zalo') AND l.co_so_id = ANY($1::bigint[])`, [cs.map((c) => c.id)]);
+  const mxh = new Map();
+  for (const r of lh) { if (!mxh.has(String(r.co_so_id))) mxh.set(String(r.co_so_id), new Set()); mxh.get(String(r.co_so_id)).add(dangSoSanhUrl(r.gia_tri)); }
+  for (const c of cs) {
+    const k = Number(c.doanh_nghiep_id);
+    const x = kq.get(k) ?? { link_maps: undefined, web_url: null };
+    kq.set(k, x);
+    if (x.link_maps === undefined) { // cơ sở đại diện (id nhỏ nhất)
+      x.link_maps = chuanLinkMaps(c.link_maps);
+      if (c.link_maps != null && x.link_maps === null) tk.linkBo += 1;
+    }
+    if (x.web_url === null && c.web_url != null) {
+      const w = chuanWebCongKhai(c.web_url, nenTang);
+      if (w !== null && !mxh.get(String(c.id))?.has(dangSoSanhUrl(w))) x.web_url = w;
+      else tk.linkBo += 1;
+    }
+  }
+  for (const x of kq.values()) if (x.link_maps === undefined) x.link_maps = null;
+  return kq;
+}
+
 function tenNganhHienThi(nganh, phanKhuc) {
   if (phanKhuc) return phanKhuc;
   try { return napNganh(nganh).ten ?? nganh; } catch { return nganh; }
@@ -101,10 +145,11 @@ function tenNganhHienThi(nganh, phanKhuc) {
 
 /**
  * Dựng lô cho MỘT lượt scout. @param opts { dayDu = false, khoaDinhDanh (bắt buộc), thongKe (đối tượng `thongKeMoi()`, được điền số cắt / bỏ để lệnh in),
+ *   phep: { loai: Set, w9 } (mặc định từ config `trang_theo_doi.loai_lien_he_day` / `day_w9`; lô đầy đủ chỉ mang loại liên hệ được phép, `w9` rỗng khi tắt),
  *   logoTran: { tranByte, daCo: Map<định danh, byte logo đang ở kho> } — trần TỔNG bản sao logo trên trang (37 R111): vượt thì KHÔNG đưa logo mới vào lô, đếm ở thongKe.logoBo }
  * Chữ từ Maps / web được cắt về trần TRƯỚC khi `kiemLo` chạy (X-6); dòng W9 có link sai khuôn bị bỏ.
  */
-export async function dungLo(pool, luotId, { dayDu = false, khoaDinhDanh, thongKe = thongKeMoi(), logoTran = null } = {}) {
+export async function dungLo(pool, luotId, { dayDu = false, khoaDinhDanh, thongKe = thongKeMoi(), logoTran = null, phep = phepTuCauHinh() } = {}) {
   if (!khoaDinhDanh) throw new LoiNghiepVu('Thiếu khoá băm định danh (SCOUT_TRANG_DINH_DANH_KEY).');
   const tk = thongKe;
   const du = await layBangScout(pool, luotId, { dayDu });
@@ -143,11 +188,14 @@ export async function dungLo(pool, luotId, { dayDu = false, khoaDinhDanh, thongK
     them(c.doanhNghiepId, { ten: c.ten, loai_dong: 'da_loai', them: { ly_do_loai: c.lyDo } });
   }
 
+  const lk = await docLinkDoanhNghiep(pool, dong.map((d) => d.ma_may), tk, napScout().ten_mien_nen_tang ?? []);
+  for (const d of dong) { const x = lk.get(d.ma_may); d.link_maps = x?.link_maps ?? null; d.web_url = x?.web_url ?? null; }
+
   const lo = {
     luot: {
       ma_luot: Number(luotId), mo_luc: new Date(luotRow.mo_luc).toISOString(), nganh: du.luot.nganh, khu_vuc: du.luot.khuVuc, trang_thai_luot: du.luot.trangThai,
       ly_do_dung: catChu(du.luot.lyDoDung ?? null, TRAN.ly_do, tk), day_du: dayDu === true, la_mau: false,
-      phan_phu: { tienDo: du.tienDo, thoiGian: du.thoiGian, nhanhDungLoiSuat: du.nhanhDungLoiSuat }
+      phan_phu: { tienDo: du.tienDo, thoiGian: du.thoiGian, nhanhDungLoiSuat: du.nhanhDungLoiSuat, tinhTrangQuet: du.tinhTrangQuet } // R119: chỉ số đếm / từ khoá / mã phân khúc / chữ lý do đã che — không tên, liên hệ, URL
     },
     dong
   };
@@ -162,6 +210,7 @@ export async function dungLo(pool, luotId, { dayDu = false, khoaDinhDanh, thongK
     for (const { b, dinh, khoa } of daCham) {
       let thuTu = 0;
       for (const l of b.lienHe ?? []) {
+        if (LOAI_LIEN_HE.includes(l.loai) && !phep.loai.has(l.loai)) { tk.lienHeBoLoai += 1; continue; } // loại không được phép đẩy (QD-047): đếm, không đưa vào lô
         if (!giaTriLienHeHopLe(l.loai, l.gia_tri)) { tk.lienHeBo += 1; continue; }
         const dauVan = dauVanCua(khoaDinhDanh, khoa, l.loai, l.gia_tri);
         if (daCo.has(`l|${dinh}|${dauVan}`)) continue;
@@ -169,6 +218,7 @@ export async function dungLo(pool, luotId, { dayDu = false, khoaDinhDanh, thongK
         lienHe.push({ dinh_danh: dinh, dau_van: dauVan, loai: l.loai, gia_tri: l.gia_tri, chi_nguoi_goi: l.chiNguoiGoi === true, co_the_ca_nhan: caNhan.get(`${b.doanhNghiepId}|${l.loai}|${l.gia_tri}`) ?? true, thu_tu: Math.min(thuTu++, 32767) });
       }
       for (const w of b.w9 ?? []) {
+        if (!phep.w9) { tk.w9BoLoai += 1; continue; }
         const link = chuanLinkW9(w.link);
         if (!link) { tk.dongW9Bo += 1; continue; } // X-6: link không an toàn / sai khuôn → bỏ dòng (đếm, không in link)
         const dauVan = dauVanCua(khoaDinhDanh, khoa, 'w9', link);
@@ -197,7 +247,7 @@ export async function dungLo(pool, luotId, { dayDu = false, khoaDinhDanh, thongK
     tong += byte - cu;
     lo.logo.push({ dinh_danh: dinh, loai: g.loai, rong: g.rong, cao: g.cao, du_lieu: new Uint8Array(g.du_lieu) });
   }
-  lo.thu_hoi = await dungThuHoi(pool, khoaDinhDanh);
+  lo.thu_hoi = await dungThuHoi(pool, khoaDinhDanh, phep);
   return lo;
 }
 

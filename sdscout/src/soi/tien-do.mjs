@@ -1,3 +1,6 @@
+import { ghiNhatKy } from '../chung/nhat-ky.mjs';
+import { mucTieuCuaLuot, soDoanhNghiepDat, duMucTieu, soVn } from '../chung/muc-tieu.mjs';
+
 // Tiến độ + điều kiện Hoàn tất của lượt scout (R70, AC-183, AC-185, AC-190). Chỉ đọc DB, không mạng.
 // Lượt ĐẦY ĐỦ khi: mọi ô quét đã kết thúc (ô `loi` CHƯA xử lý chặn Hoàn tất — R70, AC-183; xử lý bằng `scout luot dat-lai-o-loi`; ô `bo_qua_loi_suat` là kết thúc có chủ đích), mọi cơ sở đã tìm xong và đã gom, mọi doanh nghiệp không Đã loại đã soi đủ (hoặc đã tới trạng thái cuối).
 // Doanh nghiệp Chưa đủ dữ liệu / Không nhận là trạng thái cuối (hồ sơ soi đủ, không có điểm), KHÔNG tính là soi dở (AC-190).
@@ -51,8 +54,41 @@ export async function tienDoLuot(db, luotId) {
 export async function xetHoanTat(db, luotId) {
   const tienDo = await tienDoLuot(db, luotId);
   if (!tienDo.dayDu) return { hoanTat: false, tienDo };
-  const { rowCount } = await db.query(`UPDATE scout.luot_tim SET trang_thai = 'Hoàn tất', hoan_tat_luc = now() WHERE id = $1 AND bo_cham = 'scout' AND trang_thai = 'Đang chạy'`, [luotId]);
+  // R70: vừa đầy đủ vừa đủ mục tiêu thì ghi Hoàn tất; DB không cho Hoàn tất đi với lý do "du_muc_tieu" / "chu_chot" nên lý do đó bị xoá (lý do đầy đủ còn lại: quet_het / loi_suat).
+  const { rowCount } = await db.query(`UPDATE scout.luot_tim SET trang_thai = 'Hoàn tất', hoan_tat_luc = now(), ly_do_dung = CASE WHEN ly_do_dung IN ('du_muc_tieu', 'chu_chot') THEN NULL ELSE ly_do_dung END WHERE id = $1 AND bo_cham = 'scout' AND trang_thai = 'Đang chạy'`, [luotId]);
   return { hoanTat: rowCount > 0, tienDo };
+}
+
+// Còn doanh nghiệp chờ soi / soi dở, hoặc cơ sở đã tìm xong mà chưa gom: lượt đang chốt còn việc soi (không chạm Maps).
+export const conViecSoi = (t) => t.soiDo + t.choSoi + t.coSoChuaGom > 0;
+
+/**
+ * Xét kết thúc lượt (R70, R114, R115) — gọi sau mỗi lần chạy soi (và sau mỗi vòng của vòng chạy nền). Thứ tự:
+ *  1. đầy đủ → Hoàn tất (kể cả khi cũng đủ mục tiêu kết quả);
+ *  2. lượt có mục tiêu kết quả và số doanh nghiệp đạt >= số của mục tiêu → ghi lý do "du_muc_tieu" (ngừng Maps), vẫn Đang chạy;
+ *  3. lượt Đang chạy mang lý do du_muc_tieu / chu_chot mà hết việc soi → Chốt sớm. Ô chưa quét, ô lỗi, cơ sở chưa mở chi tiết GIỮ NGUYÊN, không xoá gì.
+ * Thời gian mục tiêu KHÔNG tham gia. Trả { hoanTat, chotSom, vuaDuMucTieu, tienDo, soDat, mucTieu }.
+ */
+export async function xetKetThuc(db, luotId) {
+  const { hoanTat, tienDo } = await xetHoanTat(db, luotId);
+  const kq = { hoanTat, chotSom: false, vuaDuMucTieu: false, tienDo, soDat: null, mucTieu: null };
+  if (hoanTat) return kq;
+  const { rows: [l] } = await db.query('SELECT * FROM scout.luot_tim WHERE id = $1', [luotId]);
+  if (!l || l.bo_cham !== 'scout' || l.trang_thai !== 'Đang chạy') return kq;
+  kq.mucTieu = mucTieuCuaLuot(l);
+  if (kq.mucTieu) kq.soDat = (await soDoanhNghiepDat(db, luotId, kq.mucTieu.diem)).dat;
+  if (kq.mucTieu && !['du_muc_tieu', 'chu_chot'].includes(l.ly_do_dung) && duMucTieu(kq.soDat, kq.mucTieu.so)) {
+    await db.query(`UPDATE scout.luot_tim SET ly_do_dung = 'du_muc_tieu', chot_luc = now(), chot_so_dat = $2 WHERE id = $1 AND trang_thai = 'Đang chạy'`, [luotId, kq.soDat]);
+    await ghiNhatKy(db, { luotId, agent: 'soi', loai: 'du_muc_tieu', noiDung: `đủ mục tiêu kết quả: ${kq.soDat} trên ${kq.mucTieu.so} doanh nghiệp từ ${soVn(kq.mucTieu.diem)} điểm — ngừng mọi việc trên Maps, soi nốt doanh nghiệp đã gom rồi Chốt sớm` });
+    kq.vuaDuMucTieu = true;
+    l.ly_do_dung = 'du_muc_tieu';
+  }
+  if (['du_muc_tieu', 'chu_chot'].includes(l.ly_do_dung) && !conViecSoi(tienDo)) {
+    const { rowCount } = await db.query(`UPDATE scout.luot_tim SET trang_thai = 'Chốt sớm' WHERE id = $1 AND trang_thai = 'Đang chạy' AND ly_do_dung IN ('du_muc_tieu', 'chu_chot')`, [luotId]);
+    if (rowCount) await ghiNhatKy(db, { luotId, agent: 'soi', loai: 'chot_som', noiDung: `lượt ${luotId} thành Chốt sớm (${l.ly_do_dung === 'du_muc_tieu' ? 'đủ mục tiêu kết quả' : 'chủ chốt'}): còn ${tienDo.nhanhConLai} ô chưa quét, ${tienDo.nhanhLoi} ô lỗi, ${tienDo.coSoChuaTim} cơ sở chưa mở chi tiết — giữ nguyên, mở lại được` });
+    kq.chotSom = rowCount > 0;
+  }
+  return kq;
 }
 
 // Thời gian thực tế (phút) = tổng các lần chạy đã kết thúc của MỌI agent trên lượt; chênh so với mục tiêu; từ lúc mở tới lúc đầy đủ (AC-186).

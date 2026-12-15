@@ -7,3 +7,10 @@ export async function moLanChay(db, luotId, agent) {
 export async function dongLanChay(db, id, lyDoDung) {
   await db.query('UPDATE scout.lan_chay SET ket_thuc_luc = now(), ly_do_dung = $2 WHERE id = $1', [id, String(lyDoDung ?? '').slice(0, 300)]);
 }
+
+// R119: lần nghỉ ngay (chạm trần / ngoài khung giờ, KHÔNG mở trình duyệt) vẫn là một lần chạy: mở và đóng liền, lý do mang tiền tố này (không đổi schema).
+export const TIEN_TO_NGHI_NGAY = 'nghỉ ngay: ';
+export async function ghiLanNghiNgay(db, luotId, agent, lyDo) {
+  const id = await moLanChay(db, luotId, agent);
+  await dongLanChay(db, id, TIEN_TO_NGHI_NGAY + lyDo);
+}

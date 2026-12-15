@@ -23,6 +23,8 @@
   "cua_so": { "rong": 1440, "cao": 900 },
   "chieu_rong_khung_ket_qua_px": 1000
  },
+ "muc_tieu_ket_qua": { "so_doanh_nghiep": null, "diem_scout_tu": 25, "ghi_chu": "R114 / C12: lượt mở mới chép hai số này làm MỤC TIÊU KẾT QUẢ (đủ số doanh nghiệp Đã chấm có điểm scout >= diem_scout_tu thì ngừng Maps, soi nốt, Chốt sớm). so_doanh_nghiep = null: KHÔNG có mục tiêu, lượt chạy tới đầy đủ. 20 doanh nghiệp từ 25 điểm là ĐỀ XUẤT của spec, CHỜ CHỦ (C12 a) — chủ đặt số rồi mới có hiệu lực; có thể đưa riêng từng lượt bằng scout luot mo --muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu. diem_scout_tu là bội của 2,5 trong 0–100." },
+ "chay_nen": { "lat_loi_lien_tiep_toi_da": 3, "buoc_cho_toi_da_giay": 300, "ghi_chu": "R117: vòng chạy nền (scout chay nen). lat_loi_lien_tiep_toi_da: số lát liên tiếp không làm được việc nào vì lỗi (không phải trần / khung giờ) thì vòng thoát. buoc_cho_toi_da_giay: khi chờ (ngoài khung giờ, chạm trần) vòng thức dậy kiểm dừng khẩn và trạng thái lượt ít nhất mỗi khoảng này." },
  "web_co_so": {
   "nghi_giua_trang_giay": [3, 6],
   "timeout_giay": 15,
@@ -34,8 +36,8 @@
   "email_mien_phi": ["gmail.com", "googlemail.com", "yahoo.com", "yahoo.com.vn", "outlook.com", "hotmail.com", "live.com", "icloud.com", "me.com", "msn.com", "proton.me", "protonmail.com"]
  },
  "han_luu": { "lien_he_ca_nhan_thang": 6, "ho_so_soi_thang": null, "ho_so_soi_ghi_chu": "R74 / AC-195: hạn lưu hồ sơ soi + đoạn trích + lần chấm, tính bằng tháng kể từ lần soi GẦN NHẤT của doanh nghiệp. null = CHƯA ĐẶT: scout don không xoá gì của hồ sơ soi và ghi \"chưa đặt hạn lưu hồ sơ soi\". 12 tháng là đề xuất của security-expert, CHỜ chủ + pháp lý (LS-9).", "anh_ngay": 90, "nhat_ky_ngay": 90, "phien_ai_ngay": 90, "file_xuat_ngay": 90, "ban_chup_trang_thang": 12 },
- "trang_theo_doi": { "bat": false, "day_lien_he": false, "logo_tong_mb": 150 },
- "thuong_hieu": { "tai_logo": false, "han_tai_tong_giay": 30, "logo_toi_da_kb": 100, "logo_canh_toi_da": 2000, "mau_nguong_xam": 24, "mau_bien_ten": ["--primary", "--primary-color", "--color-primary", "--brand", "--brand-color", "--main-color", "--accent"], "chu_toi_da": 200 },
+ "trang_theo_doi": { "bat": true, "day_lien_he": true, "loai_lien_he_day": ["sdt", "email"], "day_w9": false, "logo_tong_mb": 150 },
+ "thuong_hieu": { "tai_logo": true, "han_tai_tong_giay": 30, "logo_toi_da_kb": 100, "logo_canh_toi_da": 2000, "mau_nguong_xam": 24, "mau_bien_ten": ["--primary", "--primary-color", "--color-primary", "--brand", "--brand-color", "--main-color", "--accent"], "chu_toi_da": 200 },
  "danh_gia": {
   "tran_trang_con": 4,
   "k2_timeout_giay": 15,

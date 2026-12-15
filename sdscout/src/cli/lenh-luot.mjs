@@ -4,13 +4,18 @@ import { dungTheoLoiSuat } from '../tim/loi-suat.mjs';
 import { ghiNhatKy } from '../chung/nhat-ky.mjs';
 import { moPool } from '../chung/db.mjs';
 import { moLuot, apLoiSuatChoLuotCu, moLaiOBoQua, datLaiOLoi } from '../tim/luu.mjs';
+import { chotLuot, moLaiLuot, doiMucTieu } from '../soi/chot-luot.mjs';
+import { docSoThap, soVn } from '../chung/muc-tieu.mjs';
 
 export async function lenhLuot(tham) {
   const [con] = tham.vitri;
   if (con === 'ap-loi-suat') return lenhApLoiSuat(tham);
   if (con === 'quet-them') return lenhQuetThem(tham);
   if (con === 'dat-lai-o-loi') return lenhDatLaiOLoi(tham);
-  if (con !== 'mo') throw new Error('Dùng: scout luot mo --nganh <mã> --khu-vuc <mã> [--muc-tieu-phut <phút>] | scout luot ap-loi-suat <lượt> | scout luot quet-them <lượt> [--tu-khoa <từ khoá>] | scout luot dat-lai-o-loi <lượt>');
+  if (con === 'chot') return lenhChot(tham);
+  if (con === 'mo-lai') return lenhMoLai(tham);
+  if (con === 'muc-tieu') return lenhMucTieu(tham);
+  if (con !== 'mo') throw new Error('Dùng: scout luot mo --nganh <mã> --khu-vuc <mã> [--muc-tieu-phut <phút>] [--muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu] | scout luot ap-loi-suat <lượt> | scout luot quet-them <lượt> [--tu-khoa <từ khoá>] | scout luot dat-lai-o-loi <lượt> | scout luot chot <lượt> | scout luot mo-lai <lượt> (--muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu) | scout luot muc-tieu <lượt> (--so N [--diem X] | --bo)');
   const nganh = tham.co.nganh;
   const khuVuc = tham.co.khu_vuc;
   if (typeof nganh !== 'string' || typeof khuVuc !== 'string') throw new Error('Thiếu --nganh hoặc --khu-vuc');
@@ -22,9 +27,10 @@ export async function lenhLuot(tham) {
     mucTieuPhut = Number(tham.co.muc_tieu_phut);
     if (!Number.isInteger(mucTieuPhut) || mucTieuPhut <= 0) throw new Error('--muc-tieu-phut phải là số nguyên dương (phút)');
   }
+  const mucTieu = mucTieuTuCo(tham.co, { so: 'muc_tieu_so', diem: 'muc_tieu_diem', khong: 'khong_muc_tieu' }); // undefined = lấy từ config (R114)
   const pool = moPool('worker');
   try {
-    const { luotId, soO, boCham } = await moLuot(pool, { nganh, khuVuc, cfgNganh, cfgKhuVuc, cfgScout, mucTieuPhut });
+    const { luotId, soO, boCham } = await moLuot(pool, { nganh, khuVuc, cfgNganh, cfgKhuVuc, cfgScout, mucTieuPhut, mucTieu });
     console.log(`Đã mở lượt ${luotId} (${boCham === 'scout' ? 'scout' : 'cơ hội'}): ${nganh} / ${khuVuc} — ${cfgNganh.tu_khoa_maps.length} từ khoá${boCham === 'scout' ? `, ${cfgNganh.phan_khuc.length} phân khúc` : ''}, ${soO} ô khởi đầu${mucTieuPhut ? `, mục tiêu ${mucTieuPhut} phút (không phải hạn dừng)` : ''}. Chạy: scout chay tim --luot ${luotId}`);
   } finally {
     await pool.end();
@@ -71,6 +77,65 @@ async function lenhDatLaiOLoi(tham) {
     const n = await datLaiOLoi(pool, luotId);
     await ghiNhatKy(pool, { luotId, agent: 'cli', loai: 'dat_lai_o_loi', noiDung: `đưa ${n} ô lỗi về hàng chờ` });
     console.log(`Đã đưa ${n} ô lỗi của lượt ${luotId} về hàng chờ; chạy: scout chay tim --luot ${luotId}`);
+  } finally {
+    await pool.end();
+  }
+}
+
+// --muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu → { so, diem? } | null; không cờ nào → undefined. Hai kiểu cùng lúc / thiếu giá trị → lỗi cách dùng (R116).
+export function mucTieuTuCo(co, ten) {
+  const coKhong = ten.khong in co;
+  const coSo = ten.so in co;
+  if (coKhong && (coSo || ten.diem in co)) throw new Error(`TỪ CHỐI: --${ten.khong.replace(/_/g, '-')} không đi cùng --${ten.so.replace(/_/g, '-')} / --${ten.diem.replace(/_/g, '-')}.`);
+  if (coKhong) return null;
+  if (ten.diem in co && !coSo) throw new Error(`TỪ CHỐI: --${ten.diem.replace(/_/g, '-')} chỉ đi cùng --${ten.so.replace(/_/g, '-')}.`);
+  if (!coSo) return undefined;
+  if (co[ten.so] === true) throw new Error(`TỪ CHỐI: --${ten.so.replace(/_/g, '-')} cần một số nguyên dương.`);
+  if (ten.diem in co && co[ten.diem] === true) throw new Error(`TỪ CHỐI: --${ten.diem.replace(/_/g, '-')} cần một số (bội của 2,5 trong 0–100).`);
+  return { so: co[ten.so], diem: ten.diem in co ? docSoThap(co[ten.diem]) : undefined };
+}
+
+const soLuot = (tham, cachDung) => {
+  const luotId = Number(tham.vitri[1]);
+  if (!Number.isInteger(luotId) || luotId <= 0) throw new Error(`Dùng: ${cachDung}`);
+  return luotId;
+};
+
+// scout luot chot <lượt>: ngừng việc trên Maps, soi nốt, rồi Chốt sớm (R116 a). Không mở Maps / trình duyệt.
+async function lenhChot(tham) {
+  const luotId = soLuot(tham, 'scout luot chot <lượt>');
+  const cfg = napScout();
+  const pool = moPool('worker');
+  try {
+    const kq = await chotLuot(pool, luotId, { nenTang: cfg.ten_mien_nen_tang });
+    console.log(kq.chotSom ? `Đã chốt lượt ${luotId}: Chốt sớm.` : `Đã ghi lệnh chốt lượt ${luotId}: ngừng việc trên Maps; còn ${kq.conSoi} doanh nghiệp chờ soi / soi dở — chạy: scout chay soi --luot ${luotId} (lượt thành Chốt sớm khi soi xong).`);
+  } finally {
+    await pool.end();
+  }
+}
+
+// scout luot mo-lai <lượt> (--muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu): chỉ lượt Chốt sớm (R116 b).
+async function lenhMoLai(tham) {
+  const luotId = soLuot(tham, 'scout luot mo-lai <lượt> (--muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu)');
+  const mucTieu = mucTieuTuCo(tham.co, { so: 'muc_tieu_so', diem: 'muc_tieu_diem', khong: 'khong_muc_tieu' });
+  const pool = moPool('worker');
+  try {
+    const kq = await moLaiLuot(pool, luotId, { mucTieu, cfg: napScout() });
+    console.log(`Đã mở lại lượt ${luotId}: ${kq.mucTieu ? `mục tiêu ${kq.mucTieu.so} doanh nghiệp từ ${soVn(kq.mucTieu.diem)} điểm` : 'không mục tiêu (chạy tới đầy đủ)'}. Chạy: scout chay nen --luot ${luotId}`);
+  } finally {
+    await pool.end();
+  }
+}
+
+// scout luot muc-tieu <lượt> (--so N [--diem X] | --bo): lượt Đang chạy (R116 c).
+async function lenhMucTieu(tham) {
+  const luotId = soLuot(tham, 'scout luot muc-tieu <lượt> (--so N [--diem X] | --bo)');
+  const mucTieu = mucTieuTuCo(tham.co, { so: 'so', diem: 'diem', khong: 'bo' });
+  if (mucTieu === undefined) throw new Error('Dùng: scout luot muc-tieu <lượt> (--so N [--diem X] | --bo)');
+  const pool = moPool('worker');
+  try {
+    const kq = await doiMucTieu(pool, luotId, { mucTieu, cfg: napScout() });
+    console.log(kq.mucTieu ? `Đã đổi mục tiêu lượt ${luotId}: ${kq.mucTieu.so} doanh nghiệp từ ${soVn(kq.mucTieu.diem)} điểm.` : `Đã bỏ mục tiêu kết quả của lượt ${luotId} (chạy tới đầy đủ).`);
   } finally {
     await pool.end();
   }

@@ -34,3 +34,22 @@ export function dinhDangVn(date = new Date()) {
   const p = phan(date, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
 }
+
+// Chờ của vòng chạy nền (R117). Giờ VN không có giờ mùa hè nên một ngày = 86 400 giây.
+function giayTrongNgayVn(date) {
+  const p = phan(date, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return Number(p.hour) * 3600 + Number(p.minute) * 60 + Number(p.second);
+}
+
+/** Số ms từ `bay` tới ĐẦU khung giờ kế (khung.tu) — hôm nay nếu chưa tới, không thì ngày mai. */
+export function msDenKhungGioKe(khung, bay = new Date()) {
+  const dich = phutTuChuoi(khung.tu) * 60;
+  let d = dich - giayTrongNgayVn(bay);
+  if (d <= 0) d += 86400;
+  return d * 1000;
+}
+
+/** Số ms từ `bay` tới đầu khung giờ của NGÀY HÔM SAU (giờ VN), kể cả khi khung.tu hôm nay còn ở phía trước: dùng khi chạm trần theo ngày. */
+export function msDenNgayKe(khung, bay = new Date()) {
+  return (86400 - giayTrongNgayVn(bay) + phutTuChuoi(khung.tu) * 60) * 1000;
+}

@@ -3,6 +3,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { napEnv } from '../chung/env.mjs';
+import { kiemDaApMigration, LENH_BO_KIEM_MIGRATION } from '../chung/kiem-migration.mjs';
 
 const TRO_GIUP = `scout — SDScout (máy tìm khách làm web: Agent 1 tìm cơ sở, Agent 2 soi + chấm doanh nghiệp)
 
@@ -10,8 +11,13 @@ const TRO_GIUP = `scout — SDScout (máy tìm khách làm web: Agent 1 tìm cơ
   scout luot ap-loi-suat <lượt>               áp luật dừng theo lợi suất cho lượt đã quét trước T-010 (ước lượng từ thời điểm tìm thấy)
   scout luot quet-them <lượt> [--tu-khoa X]   mở lại các ô đã bỏ qua vì lợi suất để quét thêm cho chắc
   scout luot dat-lai-o-loi <lượt>             đưa các ô 'loi' của lượt về hàng chờ, đặt lại số lần lỗi (vd lỗi oan do trình duyệt chết)
+  scout luot mo ... [--muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu]  mục tiêu KẾT QUẢ của lượt (R114): đủ N doanh nghiệp từ X điểm thì ngừng Maps, soi nốt, Chốt sớm; mặc định lấy từ config muc_tieu_ket_qua
+  scout luot chot <lượt>                      chốt sớm: ngừng việc trên Maps, soi nốt doanh nghiệp đã gom, rồi Chốt sớm (không xoá gì; không mở trình duyệt)
+  scout luot mo-lai <lượt> (--muc-tieu-so N [--muc-tieu-diem X] | --khong-muc-tieu)  mở lại lượt Chốt sớm (N lớn hơn số đã đạt; từ chối khi Google mới chặn trong 24 giờ)
+  scout luot muc-tieu <lượt> (--so N [--diem X] | --bo)  đổi / bỏ mục tiêu kết quả của lượt Đang chạy
   scout chay tim [--luot N] [--toi-da-phut N] chạy Agent 1 tiếp lượt Đang chạy: quét Maps, KHÔNG mở web, KHÔNG tự Hoàn tất (mặc định ≤ 12 phút)
   scout chay soi [--luot N] [--toi-da-phut N] [--so-luong N]  chạy Agent 2: gom doanh nghiệp, soi web một lần, bước AI, cổng lọc, chấm 8 tiêu chí; Hoàn tất khi đầy đủ
+  scout chay nen [--luot N]                   vòng chạy nền: lặp lát quét → lát soi → xét kết thúc tới khi lượt Hoàn tất / Chốt sớm; chờ khi ngoài khung giờ / chạm trần; thoát khi Bị chặn, dừng khẩn, lỗi liên tiếp (không tự chạy lại)
   scout tiep <lượt>                           chạy tiếp lượt Bị chặn (sau ≥ 24 giờ) / Vượt trần
   scout xem <lượt> [--csv] [--day-du]         bảng xếp hạng (mặc định bản rút gọn: không liên hệ, không W9; --day-du ghi file quyền 600, không in)
   scout xem <lượt> --phieu <mã doanh nghiệp>  phiếu một doanh nghiệp: 8 tiêu chí, lý do điểm 0, đếm kết luận theo mức chứng cứ
@@ -49,11 +55,21 @@ export function phanTichDoiSo(argv) {
   return { co, vitri };
 }
 
+const LENH_BIET = new Set(['db', 'luot', 'chay', 'tiep', 'khoi-phuc', 'xoa-lien-he', 'go-lien-he-sai-nguon', 'don', 'bao-cao', 'xem', 'xac-nhan', 'day-trang', 'thuong-hieu', 'dung-khan']);
+
 async function main() {
   const [lenh, ...phan] = process.argv.slice(2);
   if (!lenh || lenh === '--help' || lenh === 'help') { console.log(TRO_GIUP); return; }
   const tham = phanTichDoiSo(phan);
   napEnv({ admin: lenh === 'db', trang: ['day-trang', 'xoa-lien-he', 'don'].includes(lenh) });
+  // R144: chặn TRƯỚC khi lệnh nào mở Chrome / nối kho / ghi gì. Lệnh lạ (sẽ báo "Lệnh lạ") và `day-trang --mau --thu` (lô mẫu, không nối DB nào) không cần; `day-trang <lượt> --thu` và `--thu-hoi --thu` vẫn ĐỌC DB scout nên vẫn kiểm.
+  // Chưa có mật khẩu worker (chưa `scout db up`): chưa có DB nào để kiểm, lệnh tự báo thiếu biến — chưa nối / ghi gì.
+  if (LENH_BIET.has(lenh) && !LENH_BO_KIEM_MIGRATION.has(lenh) && !(lenh === 'day-trang' && tham.co.mau && tham.co.thu)) {
+    const { moPool } = await import('../chung/db.mjs');
+    let p = null;
+    try { p = moPool('worker'); } catch (e) { if (!/^Thiếu biến/.test(e.message)) throw e; }
+    if (p) { try { await kiemDaApMigration(p); } finally { await p.end(); } }
+  }
   switch (lenh) {
     case 'db': return (await import('./lenh-db.mjs')).lenhDb(tham);
     case 'luot': return (await import('./lenh-luot.mjs')).lenhLuot(tham);

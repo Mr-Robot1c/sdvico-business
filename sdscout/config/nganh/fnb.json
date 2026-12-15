@@ -238,7 +238,7 @@
     "suất ăn"
   ],
   "khach_la_ca_nhan": true,
-  "nhom_nganh": null,
+  "nhom_nganh": "pho_bien",
   "mau_nganh": null,
   "ghi_chu_agent_2": "Các khoá dưới đây do Agent 2 dùng (ADR 0003); Agent 1 không đọc.",
   "dau_hieu_so_hoa": [

@@ -11,17 +11,17 @@ import { napScout } from '../chung/cau-hinh.mjs';
 import { moPool } from '../chung/db.mjs';
 import { daTungDayTrang } from '../day/so-day.mjs';
 import { ghiNhatKy } from '../chung/nhat-ky.mjs';
-import { dungLo as dungLoTuDb, dungThuHoi, khoaChoKho, thongKeMoi } from '../day/dung-lo.mjs';
+import { dungLo as dungLoTuDb, dungThuHoi, khoaChoKho, thongKeMoi, phepDayTu } from '../day/dung-lo.mjs';
 
 // Mặc định thật: mở DB scout (worker), lấy khoá băm (kho có dữ liệu mà khoá vừa sinh → dừng), dựng lô. Test tiêm `dungLo` riêng.
-async function dungLoThat(moScout, luotId, { dayDu, thongKe, kho }) {
+async function dungLoThat(moScout, luotId, { dayDu, thongKe, kho, phep }) {
   const pool = moScout();
   try {
     const khoaDinhDanh = await khoaChoKho(kho);
     // 37 R111: trần TỔNG bản sao logo ở trang. Không nối kho (--thu) thì không biết kho đang giữ bao nhiêu: coi như kho trống.
     const daCo = new Map(kho ? (await kho.query('SELECT l.dinh_danh, octet_length(l.du_lieu)::int AS n FROM trang.logo l JOIN trang.doanh_nghiep d ON d.dinh_danh = l.dinh_danh WHERE NOT d.la_mau')).rows.map((r) => [r.dinh_danh, r.n]) : []);
     const logoTran = { tranByte: Math.floor(napScout().trang_theo_doi.logo_tong_mb * 1_000_000), daCo }; // 1 MB = 1.000.000 byte (AC-270: 990 KB + 10 KB = đúng 1 MB)
-    return await dungLoTuDb(pool, Number(luotId), { dayDu, khoaDinhDanh, thongKe, logoTran });
+    return await dungLoTuDb(pool, Number(luotId), { dayDu, khoaDinhDanh, thongKe, logoTran, phep });
   } finally { await pool.end(); }
 }
 
@@ -49,7 +49,7 @@ function kiemVaIn(lo, ra, loiRa) {
 const cauCat = (t) => (t.truongBiCat || t.dongW9Bo || t.lienHeBo || t.daLoaiBo ? `Làm sạch lô: cắt ${t.truongBiCat} trường chữ về trần, bỏ ${t.dongW9Bo} dòng W9 (link không an toàn), ${t.lienHeBo} liên hệ sai khuôn, ${t.daLoaiBo} dòng Đã loại thiếu lý do.` : null);
 const dem = (lo) => ({ dong: lo.dong.length, daCham: lo.dong.filter((d) => d.loai_dong === 'da_cham').length, lienHe: lo.lien_he?.length ?? 0, w9: lo.w9?.length ?? 0, thuongHieu: lo.thuong_hieu?.length ?? 0, logo: lo.logo?.length ?? 0 });
 
-/** @param deps { moKho, ra, loiRa, dungLo, cauHinh ({ bat, day_lien_he }), ghiSo } — tiêm được để test; mặc định dùng thật. @returns mã thoát (0 = ổn) */
+/** @param deps { moKho, ra, loiRa, dungLo, cauHinh ({ bat, day_lien_he, loai_lien_he_day?, day_w9? }), ghiSo } — tiêm được để test; mặc định dùng thật. @returns mã thoát (0 = ổn) */
 export async function chayDayTrang({ co, vitri }, deps = {}) {
   const { moKho: mo = moKho, ra = console.log, loiRa = console.error, moScout = () => moPool('worker') } = deps;
   const dungLo = deps.dungLo ?? ((id, o) => dungLoThat(moScout, id, o));
@@ -90,7 +90,7 @@ export async function chayDayTrang({ co, vitri }, deps = {}) {
       let th;
       try {
         if (!cfg.bat && !(await daTungDayTrang(pool))) { loiRa('Từ chối --thu-hoi: config/scout.json trang_theo_doi.bat đang tắt và chưa từng đẩy lượt thật nào lên trang (không có gì để thu hồi).'); return 2; }
-        th = await dungThuHoi(pool, await khoaChoKho(kho));
+        th = await dungThuHoi(pool, await khoaChoKho(kho), phepDayTu(cfg));
       } finally { await pool.end?.(); }
       ra(`${co.thu ? '[--thu] KHÔNG nối kho. Sẽ thu hồi' : 'Thu hồi'}: ${th.co.length} doanh nghiệp L4, ${th.hien_trang.length} trạng thái, ${th.dau_van_con.length} dấu vân liên hệ / W9 còn lại.`);
       if (co.thu) return 0;
@@ -101,8 +101,14 @@ export async function chayDayTrang({ co, vitri }, deps = {}) {
     const thongKe = thongKeMoi();
     if (!co.mau && !co.thu) kho = mo(); // lô thật: cần kho để kiểm khoá băm trước khi dựng
     if (!co.mau && !(Number.isSafeInteger(Number(vitri[0])) && Number(vitri[0]) >= 1)) { loiRa('Mã lượt phải là số nguyên dương.'); return 2; }
-    const lo = co.mau ? dungLoMau() : await dungLo(vitri[0], { dayDu: co.day_du === true, thongKe, kho });
+    const lo = co.mau ? dungLoMau() : await dungLo(vitri[0], { dayDu: co.day_du === true, thongKe, kho, phep: phepDayTu(cfg) });
     if (!co.mau && cauCat(thongKe)) ra(cauCat(thongKe));
+    if (!co.mau && thongKe.linkBo) ra(`Bỏ ${thongKe.linkBo} liên kết Maps / web sai khuôn (Maps không https, web không http / https, ngoài Google Maps, IP hay tên nội bộ, trang mạng xã hội, trùng liên hệ Zalo / Facebook): cơ sở vẫn có trong lô, trường đó để trống.`);
+    if (!co.mau && co.day_du === true) { // QD-047: chỉ SỐ ĐẾM theo loại đã đẩy + số bỏ vì loại không được phép
+      const theoLoai = {}; for (const l of lo.lien_he ?? []) theoLoai[l.loai] = (theoLoai[l.loai] ?? 0) + 1;
+      const ds = Object.entries(theoLoai).map(([k, v]) => `${v} ${k}`).join(', ') || '0';
+      ra(`Liên hệ đẩy lên trang: ${ds}; bỏ ${thongKe.lienHeBoLoai} liên hệ vì loại không được phép (trang_theo_doi.loai_lien_he_day), bỏ ${thongKe.w9BoLoai} dòng W9 (trang_theo_doi.day_w9 tắt).`);
+    }
     if (!co.mau && thongKe.logoBo) ra(`Vượt trần tổng bản sao logo của trang (trang_theo_doi.logo_tong_mb): KHÔNG đẩy ${thongKe.logoBo} logo mới; phần còn lại của lô vẫn đẩy.`);
     kiemVaIn(lo, ra, loiRa);
     const n = dem(lo);
@@ -112,6 +118,7 @@ export async function chayDayTrang({ co, vitri }, deps = {}) {
     }
     kho ??= mo();
     const kq = await ghiLo(kho, lo);
+    if (kq.webHttpChuaDay) ra(`${kq.webHttpChuaDay} website http chưa đẩy được vì kho chưa áp 0005 (web/kho/0005_web_url_http.up.sql); phần còn lại của lô đã đẩy, áp 0005 rồi đẩy lại để có chúng.`);
     ra(`Đã ${kq.luot === 'thay' ? 'thay bản chụp của' : 'ghi'} lượt${lo.luot.la_mau ? ' mẫu' : ''} ${lo.luot.ma_luot}: ${kq.dong} dòng (${n.daCham} Đã chấm), ${kq.lienHe} liên hệ, ${kq.w9} dòng W9, ${kq.thuongHieu} dòng thương hiệu, ${kq.logo} logo${lo.luot.day_du ? '' : `; bản rút gọn đã gỡ ${kq.lienHeGo} liên hệ + ${kq.w9Go} W9 còn ở kho (chỉ doanh nghiệp không còn ở bản chụp đầy đủ nào khác)`}; thu hồi: xoá ${kq.thuHoi.xoaDoanhNghiep} doanh nghiệp, cập nhật ${kq.thuHoi.capNhat}, xoá ${kq.thuHoi.xoaLienHe} liên hệ + ${kq.thuHoi.xoaW9} W9, dọn ${kq.moCoi} doanh nghiệp mồ côi.`);
     if (!co.mau) { // kho đã COMMIT: ghi sổ lượt đã đẩy + nhật ký `day_trang`. Lỗi ở đây KHÔNG làm mất bản đã ghi, nhưng phải báo.
       try { await ghiSo(Number(vitri[0]), { dayDu: co.day_du === true, soDong: kq.dong, ghiChu: `${kq.dong} dòng, ${kq.lienHe} liên hệ, ${kq.w9} dòng W9` }); } catch (e) { loiRa(`Kho đã ghi xong nhưng chưa ghi được sổ lượt đã đẩy ở DB scout (${e?.code ?? 'lỗi'}). Chạy lại lệnh này (đẩy lại thay bản chụp, không nhân đôi).`); return 1; }

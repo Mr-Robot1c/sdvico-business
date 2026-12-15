@@ -4,7 +4,7 @@
 import { napScout } from '../chung/cau-hinh.mjs';
 import { moKho as moKhoThat, moTaLoi } from './ket-noi-kho.mjs';
 import { thuHoi, demBanChupHetHan, xoaBanChupHetHan } from './ghi-kho.mjs';
-import { dungThuHoi, khoaChoKho } from './dung-lo.mjs';
+import { dungThuHoi, khoaChoKho, phepDayTu } from './dung-lo.mjs';
 import { demDaDuyetSapMat } from './da-duyet.mjs';
 import { daTungDayTrang } from './so-day.mjs';
 
@@ -29,8 +29,9 @@ async function voiKho(moKho, viec) {
 /** Thu hồi toàn cục từ DB scout lên kho. @returns { boQua: true } khi `bat = false`; còn lại số đếm của `thuHoi()` (đã COMMIT). */
 export async function thuHoiLenTrang(poolScout, { cauHinh = null, moKho = moKhoThat } = {}) {
   if (!(await phaiDungKho(poolScout, cauHinhTrang(cauHinh)))) return { boQua: true };
+  const phep = phepDayTu(cauHinhTrang(cauHinh).trang_theo_doi); // QD-047: liên hệ loại không được phép đẩy thì cũng không được ở lại kho
   return voiKho(moKho, async (kho) => {
-    const th = await dungThuHoi(poolScout, await khoaChoKho(kho));
+    const th = await dungThuHoi(poolScout, await khoaChoKho(kho), phep);
     return { boQua: false, ...(await thuHoi(kho, th)) };
   });
 }
@@ -48,7 +49,7 @@ export async function donTrang(poolScout, { cauHinh = null, thu = false, moKho =
       const daDuyetSeMat = await demDaDuyetSapMat(kho, { thang, ngay: 30 }).catch(() => null); // kho chưa có bản 0002 → nói rõ là không đếm được, không đoán
       return { boQua: false, thu: true, thang, sapXoa: await demBanChupHetHan(kho, { thang }), daDuyetSeMat };
     }
-    const th = await dungThuHoi(poolScout, await khoaChoKho(kho));
+    const th = await dungThuHoi(poolScout, await khoaChoKho(kho), phepDayTu(cfg.trang_theo_doi));
     const so = await thuHoi(kho, th);
     const het = await xoaBanChupHetHan(kho, { thang });
     return { boQua: false, thu: false, thuHoi: so, luot: het.luot, doanhNghiep: het.doanhNghiep };

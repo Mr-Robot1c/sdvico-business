@@ -88,12 +88,28 @@ export async function ghiLo(pool, lo) {
 
     // Doanh nghiệp: tên, nhóm khách, trạng thái hiện tại (một nơi — P-48). Theo dõi / ghi chú không bị đụng (không cùng bảng).
     const hien = new Map(lo.thu_hoi.hien_trang.map((h) => [h.dinh_danh, h]));
-    const dn = dong.map((d) => ({ dinh_danh: d.dinh_danh, ten: d.ten, nhom_khach: d.nhom_khach ?? null, loai_ly_do: d.ly_do_loai ?? hien.get(d.dinh_danh)?.loai_ly_do ?? null, co_so_goi_duoc: hien.get(d.dinh_danh)?.co_so_goi_duoc ?? null, nganh_hien_thi: d.nganh_hien_thi ?? null }));
-    await c.query(
-      `INSERT INTO trang.doanh_nghiep (dinh_danh, ten, nhom_khach, loai_ly_do, co_so_goi_duoc, nganh_hien_thi)
-       SELECT dinh_danh, ten, nhom_khach, loai_ly_do, co_so_goi_duoc, nganh_hien_thi FROM jsonb_to_recordset($1::jsonb) AS x(dinh_danh text, ten text, nhom_khach text, loai_ly_do text, co_so_goi_duoc boolean, nganh_hien_thi text)
-       ON CONFLICT (dinh_danh) DO UPDATE SET ten = EXCLUDED.ten, nhom_khach = EXCLUDED.nhom_khach, loai_ly_do = EXCLUDED.loai_ly_do, co_so_goi_duoc = EXCLUDED.co_so_goi_duoc, nganh_hien_thi = EXCLUDED.nganh_hien_thi, cap_nhat_luc = now()`,
-      [json(dn)]);
+    // Hai liên kết công khai (kho 0004): chỉ ghi khi lô mang khoá đó (lô cũ / không khai thì kho giữ nguyên cái đang có, và kho chưa áp 0004 vẫn nhận lô cũ). Mang khoá mà kho chưa có cột → báo rõ, giao dịch huỷ.
+    const coLink = dong.some((d) => 'link_maps' in d || 'web_url' in d);
+    // Kho 0005 (web_url nhận cả http). Kho CHƯA áp 0005 vẫn có CHECK cũ (chỉ https): một link http làm hỏng cả lô → dò định nghĩa ràng buộc ở catalog trước, để null các link http và đếm (so.webHttpChuaDay).
+    // Không có ràng buộc nào nhắc web_url (cột chưa có / đã bỏ) thì không đụng gì.
+    let boHttp = false;
+    if (coLink) {
+      const { rows: ct } = await c.query(`SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c WHERE c.conrelid = to_regclass('trang.doanh_nghiep') AND c.contype = 'c' AND pg_get_constraintdef(c.oid) LIKE '%web_url%'`);
+      boHttp = ct.length > 0 && ct.some((r) => !/\^https\?:/.test(r.def));
+    }
+    so.webHttpChuaDay = 0;
+    const webChoKho = (d) => { if (boHttp && typeof d.web_url === 'string' && /^http:/i.test(d.web_url)) { so.webHttpChuaDay += 1; return null; } return d.web_url ?? null; };
+    const dn = dong.map((d) => ({ dinh_danh: d.dinh_danh, ten: d.ten, nhom_khach: d.nhom_khach ?? null, loai_ly_do: d.ly_do_loai ?? hien.get(d.dinh_danh)?.loai_ly_do ?? null, co_so_goi_duoc: hien.get(d.dinh_danh)?.co_so_goi_duoc ?? null, nganh_hien_thi: d.nganh_hien_thi ?? null, link_maps: d.link_maps ?? null, web_url: webChoKho(d) }));
+    try {
+      await c.query(
+        `INSERT INTO trang.doanh_nghiep (dinh_danh, ten, nhom_khach, loai_ly_do, co_so_goi_duoc, nganh_hien_thi${coLink ? ', link_maps, web_url' : ''})
+         SELECT dinh_danh, ten, nhom_khach, loai_ly_do, co_so_goi_duoc, nganh_hien_thi${coLink ? ', link_maps, web_url' : ''} FROM jsonb_to_recordset($1::jsonb) AS x(dinh_danh text, ten text, nhom_khach text, loai_ly_do text, co_so_goi_duoc boolean, nganh_hien_thi text${coLink ? ', link_maps text, web_url text' : ''})
+         ON CONFLICT (dinh_danh) DO UPDATE SET ten = EXCLUDED.ten, nhom_khach = EXCLUDED.nhom_khach, loai_ly_do = EXCLUDED.loai_ly_do, co_so_goi_duoc = EXCLUDED.co_so_goi_duoc, nganh_hien_thi = EXCLUDED.nganh_hien_thi${coLink ? ', link_maps = EXCLUDED.link_maps, web_url = EXCLUDED.web_url' : ''}, cap_nhat_luc = now()`,
+        [json(dn)]);
+    } catch (e) {
+      if (coLink && e?.code === '42703') throw new LoiNghiepVu('Kho của trang chưa có cột link_maps / web_url (migration web/kho/0004_link_doanh_nghiep.up.sql chưa được áp). Áp 0004 lên kho rồi đẩy lại; chưa ghi gì.');
+      throw e;
+    }
     await c.query(
       `INSERT INTO trang.dn_trong_luot (luot_id, la_mau, dinh_danh, ma_may, loai_dong, phan_khuc, diem, hang_may, hang, cho_xem_lai, xac_nhan_ket_qua, ghi_chu_xac_nhan, ly_do_hang, tieu_chi, so_truc_tiep, so_suy_luan, so_khong_ro, nguon_thieu, dieu_kien, ly_do_loai)
        SELECT $2, $3, dinh_danh, ma_may, loai_dong, phan_khuc, diem, hang_may, hang, cho_xem_lai, xac_nhan_ket_qua, ghi_chu_xac_nhan, ly_do_hang, tieu_chi, so_truc_tiep, so_suy_luan, so_khong_ro, nguon_thieu, dieu_kien, ly_do_loai

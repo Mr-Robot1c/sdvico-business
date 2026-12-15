@@ -1,5 +1,5 @@
 // LÔ MẪU của trang theo dõi (ADR 0005 D8, 34 R91): 12 doanh nghiệp của 34 §6.3 + vài dòng danh sách phụ. TOÀN BỘ là dữ liệu GIẢ:
-// tên bắt đầu "Mẫu —", số điện thoại chỉ dải +84900000xxx, email và web chỉ tên miền `.example`. Định danh có tiền tố `mau-`.
+// tên bắt đầu "Mẫu —", số điện thoại chỉ dải +84900000xxx, email và web chỉ tên miền `.example`; link Maps có dạng thật nhưng chỉ tên giả (doanh nghiệp 18 không có liên kết nào, 40 chỉ có web, 12 chỉ có Maps). Định danh có tiền tố `mau-`.
 // Nguồn duy nhất: test của lớp ưu tiên, `scout day-trang --mau` và (sau này) e2e đều dùng file này.
 import { createHash } from 'node:crypto';
 import { taoPng } from './png-mau.mjs';
@@ -42,7 +42,7 @@ export function dungLoMau() {
     const id = dinhDanhMau(ma);
     const hang = hangMay === 'A' && choXemLai && xacNhan === 'bac' ? 'B' : hangMay; // hạng hiệu lực (hangHieuLuc ở Mac mini)
     dong.push({
-      dinh_danh: id, nganh_hien_thi: 'Mẫu — Nhà hàng', ma_may: ma, loai_dong: 'da_cham', ten: `Mẫu — Doanh nghiệp thử ${String(ma).padStart(2, '0')}`, nhom_khach: ma % 2 ? 'Nhỏ' : 'Ngách', phan_khuc: 'mau-phan-khuc',
+      dinh_danh: id, nganh_hien_thi: 'Mẫu — Nhà hàng', link_maps: ma === 40 || ma === 18 ? null : `https://www.google.com/maps/place/mau-${ma}/data=!4m0`, web_url: ma % 3 === 1 ? `${ma === 40 ? 'http' : 'https'}://web-${ma}.example/` : null, ma_may: ma, loai_dong: 'da_cham', ten: `Mẫu — Doanh nghiệp thử ${String(ma).padStart(2, '0')}`, nhom_khach: ma % 2 ? 'Nhỏ' : 'Ngách', phan_khuc: 'mau-phan-khuc',
       diem, hang_may: hangMay, hang, cho_xem_lai: choXemLai && xacNhan === null, xac_nhan_ket_qua: xacNhan, ghi_chu_xac_nhan: xacNhan === 'bac' ? 'Mẫu — chủ bác vì dữ liệu thử' : null,
       ly_do_hang: choXemLai ? 'ti_le_suy_luan_cao' : null, tieu_chi: chiaDiem(diem), so_truc_tiep: truc, so_suy_luan: suy, so_khong_ro: 0, nguon_thieu: [], dieu_kien: null, ly_do_loai: null
     });

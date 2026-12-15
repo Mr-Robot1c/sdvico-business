@@ -9,7 +9,7 @@ export const KHUON_DAU_VAN = /^[0-9a-f]{32}$/;
 // Tách miền cho hai phép băm dùng chung một khoá (35 X-1a): chuỗi đưa vào HMAC có tiền tố khác nhau.
 export const TIEN_TO_BAM = Object.freeze({ dinh_danh: 'dn|', dau_van: 'lh|' });
 // X-6: 200 ký tự cho tên, cùng con số ở CHECK của kho. `dungLo` (T-070) cắt chữ từ Maps/web về trần TRƯỚC khi gọi kiemLo.
-export const TRAN = Object.freeze({ ten: 200, ly_do: 500, nhan_w9: 200, link_w9: 500, gia_tri_lien_he: 300, dong: 20000, mang_phu: 100000, phan_phu_byte: 200000 });
+export const TRAN = Object.freeze({ ten: 200, ly_do: 500, nhan_w9: 200, link_w9: 500, link_ngoai: 500, gia_tri_lien_he: 300, dong: 20000, mang_phu: 100000, phan_phu_byte: 200000 });
 
 const TRANG_THAI_LUOT = ['Đang chạy', 'Bị chặn', 'Vượt trần', 'Hoàn tất'];
 const LOAI_DONG = ['da_cham', 'chua_du_du_lieu', 'khong_nhan', 'da_loai'];
@@ -19,8 +19,8 @@ const HANG = ['A', 'B', 'C'];
 const LOAI_LIEN_HE = ['sdt', 'email', 'zalo', 'facebook'];
 const TIEU_CHI = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
 const KHOA_LUOT = ['ma_luot', 'mo_luc', 'nganh', 'khu_vuc', 'trang_thai_luot', 'ly_do_dung', 'day_du', 'la_mau', 'phan_phu'];
-const KHOA_PHAN_PHU = ['tienDo', 'thoiGian', 'nhanhDungLoiSuat'];
-const KHOA_DONG = ['dinh_danh', 'nganh_hien_thi', 'ma_may', 'loai_dong', 'ten', 'nhom_khach', 'phan_khuc', 'diem', 'hang_may', 'hang', 'cho_xem_lai', 'xac_nhan_ket_qua', 'ghi_chu_xac_nhan', 'ly_do_hang', 'tieu_chi', 'so_truc_tiep', 'so_suy_luan', 'so_khong_ro', 'nguon_thieu', 'dieu_kien', 'ly_do_loai'];
+const KHOA_PHAN_PHU = ['tienDo', 'thoiGian', 'nhanhDungLoiSuat', 'tinhTrangQuet']; // tinhTrangQuet (spec 32 R119): khối số đếm tình trạng quét
+const KHOA_DONG = ['dinh_danh', 'nganh_hien_thi', 'link_maps', 'web_url', 'ma_may', 'loai_dong', 'ten', 'nhom_khach', 'phan_khuc', 'diem', 'hang_may', 'hang', 'cho_xem_lai', 'xac_nhan_ket_qua', 'ghi_chu_xac_nhan', 'ly_do_hang', 'tieu_chi', 'so_truc_tiep', 'so_suy_luan', 'so_khong_ro', 'nguon_thieu', 'dieu_kien', 'ly_do_loai'];
 const KHOA_LIEN_HE = ['dinh_danh', 'dau_van', 'loai', 'gia_tri', 'chi_nguoi_goi', 'co_the_ca_nhan', 'thu_tu'];
 // D12: tập khoá thêm cho thương hiệu; KHÔNG có khoá địa chỉ nào (P-59) — `kiemLo` từ chối mọi khoá ngoài các danh sách này.
 const KHOA_THUONG_HIEU = ['dinh_danh', 'thu', 'gia_tri', 'ca_vang', 'muc_chung_cu', 'nguon_so', 'link', 'ngay_xem'];
@@ -34,6 +34,35 @@ const KHOA_W9 = ['dinh_danh', 'dau_van', 'nhan', 'link'];
 const KHOA_THU_HOI = ['co', 'hien_trang', 'dau_van_con', 'logo_con'];
 const KHOA_HIEN_TRANG = ['dinh_danh', 'loai_ly_do', 'co_so_goi_duoc'];
 const KHOA_LO = ['luot', 'dong', 'lien_he', 'w9', 'thu_hoi', 'thuong_hieu', 'logo'];
+
+// Hai liên kết công khai của doanh nghiệp (34 R123; 35 P-46, P-52, P-66b). Hàm thuần dùng ở HAI nơi: `dungLo` (chuẩn hoá, sai khuôn → null, lô vẫn đi) và `kiemLo` (lớp hai: lô còn sai khuôn → từ chối).
+// Kết quả là chuỗi `https://…` (riêng `web_url` nhận cả `http://`, QD-047 / kho 0005; KHÔNG tự nâng lên https) đã bỏ tham số (`?…`) và phần sau `#`, không tên đăng nhập, không cổng lạ, dài ≤ TRAN.link_ngoai; không đạt → null. CHECK của kho (0004 cho Maps, 0005 cho web) phải cùng nghĩa.
+const MAY_CHU_MAPS = ['www.google.com', 'google.com', 'maps.google.com']; // máy chủ thật của link Maps trong DB scout: www.google.com (206/206), đường dẫn /maps/place/…
+const TEN_MIEN_NOI_BO = /(^|\.)(local|localdomain|internal|intranet|lan|home|corp|invalid)$/;
+function urlHttpsSach(raw, choHttp = false) {
+  if (typeof raw !== 'string' || raw.length > 2000 || /[\s\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/u.test(raw.trim())) return null;
+  let u;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  if (!(u.protocol === 'https:' || (choHttp && u.protocol === 'http:')) || u.username || u.password || u.port || !u.hostname) return null;
+  u.search = ''; u.hash = '';
+  return u;
+}
+/** Link Google Maps của cơ sở → chuỗi đã chuẩn hoá hoặc null. Chỉ máy chủ Maps của Google, đường dẫn bắt đầu `/maps`. */
+export function chuanLinkMaps(raw) {
+  const u = urlHttpsSach(raw);
+  if (!u || !MAY_CHU_MAPS.includes(u.hostname) || !/^\/maps(\/|$)/.test(u.pathname)) return null;
+  return u.href.length <= TRAN.link_ngoai ? u.href : null;
+}
+/** Web công khai → chuỗi đã chuẩn hoá hoặc null. Không IP (v4, v6, dạng số), không tên một nhãn, không tên miền nội bộ. `nenTang`: danh sách tên miền mạng xã hội / nền tảng (config `ten_mien_nen_tang`) — khớp hoặc tên miền con thì null (là liên hệ, không phải web công khai). */
+export function chuanWebCongKhai(raw, nenTang = []) {
+  const u = urlHttpsSach(raw, true); // chỉ web_url nhận http (link Maps vẫn chỉ https + máy chủ Google)
+  if (!u) return null;
+  const h = u.hostname.toLowerCase();
+  const nhan = h.split('.');
+  if (h.startsWith('[') || nhan.length < 2 || !/[a-z]/.test(nhan[nhan.length - 1]) || TEN_MIEN_NOI_BO.test(h) || !nhan.every((x) => /^[a-z0-9-]{1,63}$/.test(x))) return null;
+  if (nenTang.some((d) => h === d || h.endsWith(`.${d}`))) return null;
+  return u.href.length <= TRAN.link_ngoai ? u.href : null;
+}
 
 const laDt = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const laSoNguyen = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
@@ -102,6 +131,8 @@ export function kiemLo(lo, { diemScout } = {}) {
       if (d.nhom_khach != null && !NHOM_KHACH.includes(d.nhom_khach)) sai(`${p}.nhom_khach`);
       if (!trongHoacChu(d.phan_khuc, 60)) sai(`${p}.phan_khuc`);
       if (d.nganh_hien_thi != null && !(laChu(d.nganh_hien_thi, 100, 1) && !KY_TU_CAM.test(d.nganh_hien_thi))) sai(`${p}.nganh_hien_thi`);
+      if (d.link_maps != null && !(laChu(d.link_maps, TRAN.link_ngoai, 1) && chuanLinkMaps(d.link_maps) === d.link_maps)) sai(`${p}.link_maps`);
+      if (d.web_url != null && !(laChu(d.web_url, TRAN.link_ngoai, 1) && chuanWebCongKhai(d.web_url) === d.web_url)) sai(`${p}.web_url`);
       if (d.ly_do_loai != null && !LY_DO_LOAI.includes(d.ly_do_loai)) sai(`${p}.ly_do_loai`);
       if ((d.loai_dong === 'da_loai') !== (d.ly_do_loai != null)) sai(`${p}.ly_do_loai: chỉ dòng da_loai mới có, và phải có`);
       if (d.hang_may != null && !HANG.includes(d.hang_may)) sai(`${p}.hang_may`);

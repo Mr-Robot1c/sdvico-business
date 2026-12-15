@@ -9,7 +9,7 @@
 *.pem
 *.key
 # Phụ thuộc + dữ liệu chạy
-node_modules/
+node_modules
 data/
 anh-chup/
 .DS_Store

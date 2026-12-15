@@ -1,9 +1,14 @@
 // Bảng xếp hạng scout của một lượt (T-029): dữ liệu cho `scout xem`, `scout bao-cao` và lệnh xác nhận hạng A chờ xem lại. Chỉ đọc DB (+ một UPDATE xác nhận).
 // Hai bản: RÚT GỌN (mặc định: không liên hệ nào, không W9 — AC-181, R28) và ĐẦY ĐỦ (W9 + liên hệ cơ sở; chỉ ghi ra file quyền 600, không in màn hình).
 import { giaoDich } from '../chung/db.mjs';
-import { tienDoLuot, dsDoanhNghiepTrongLuot, thoiGianLuot } from './tien-do.mjs';
+import { tienDoLuot, dsDoanhNghiepTrongLuot, thoiGianLuot, conViecSoi } from './tien-do.mjs';
+import { napScout } from '../chung/cau-hinh.mjs';
+import { mucTieuCuaLuot } from '../chung/muc-tieu.mjs';
+import { tinhTrangQuet } from './tinh-trang-quet.mjs';
 
 export const NHAN_DANG_CHAY = 'đang chạy, chưa đầy đủ';
+export const NHAN_CHOT_SOM = 'đã chốt sớm, chưa quét hết'; // R115
+export const CAU_KHONG_PHAI_CA_NGANH = 'Số của lượt này không phải số của cả ngành / cả khu vực.';
 export const TIEU_CHI = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
 
 // Hạng hiệu lực (AC-133): hạng A chờ xem lại chưa được chủ xác nhận KHÔNG vào danh sách A; bị bác thì tính hạng B. Cột `hang` trong lan_cham giữ nguyên máy chấm.
@@ -20,7 +25,7 @@ const dongTieuChi = (tc) => Object.fromEntries(TIEU_CHI.map((m) => [m, { diem: N
  * @returns {Promise<object>} { luot, nhan, tienDo, thoiGian, bang: [...], chuaDuDuLieu, khongNhan, daLoai, dayDu }
  * bang: doanh nghiệp Đã chấm theo điểm giảm dần: { doanhNghiepId, ten, phanKhuc, hang, hangMay, choXemLai, diem, tieuChi: {T1..T8: {diem, ly_do}}, soTrucTiep, soSuyLuan, soKhongRo, nguonThieu, ghiChuXacNhan, w9?, lienHe? }
  */
-export async function layBangScout(pool, luotId, { dayDu = false } = {}) {
+export async function layBangScout(pool, luotId, { dayDu = false, cfg = null, bay = new Date() } = {}) {
   const { rows: [luot] } = await pool.query('SELECT * FROM scout.luot_tim WHERE id = $1', [luotId]);
   if (!luot) throw new Error(`Không có lượt ${luotId}`);
   if (luot.bo_cham !== 'scout') throw new Error(`Lượt ${luotId} không phải lượt scout (bộ chấm cũ đã gỡ, QD-030).`);
@@ -56,9 +61,14 @@ export async function layBangScout(pool, luotId, { dayDu = false } = {}) {
     `SELECT COALESCE(phan_khuc, '') AS phan_khuc, tu_khoa, do_sau, count(*)::int AS so_o FROM scout.o_tim WHERE luot_id = $1 AND trang_thai = 'bo_qua_loi_suat' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`, [luotId]);
   const tienDo = await tienDoLuot(pool, luotId);
   const hoanTat = luot.trang_thai === 'Hoàn tất';
+  const dangChot = luot.trang_thai === 'Đang chạy' && ['du_muc_tieu', 'chu_chot'].includes(luot.ly_do_dung);
+  // R115: lượt Chốt sớm KHÔNG dùng nhãn "đang chạy" và không bỏ nhãn; lượt đã ngừng Maps mà còn doanh nghiệp chờ soi: "đang chốt".
+  const nhan = hoanTat ? null : luot.trang_thai === 'Chốt sớm' ? NHAN_CHOT_SOM : dangChot ? `đang chốt: còn ${tienDo.choSoi + tienDo.soiDo + tienDo.coSoChuaGom} doanh nghiệp chờ soi` : NHAN_DANG_CHAY;
+  const cfgScout = cfg ?? napScout();
   return {
-    luot: { id: luot.id, nganh: luot.nganh, khuVuc: luot.khu_vuc, trangThai: luot.trang_thai, boCham: luot.bo_cham, lyDoDung: luot.ly_do_dung },
-    nhan: hoanTat ? null : NHAN_DANG_CHAY,
+    luot: { id: luot.id, nganh: luot.nganh, khuVuc: luot.khu_vuc, trangThai: luot.trang_thai, boCham: luot.bo_cham, lyDoDung: luot.ly_do_dung, mucTieu: mucTieuCuaLuot(luot), chotLuc: luot.chot_luc, chotSoDat: luot.chot_so_dat, biChanLuc: luot.bi_chan_luc },
+    nhan, conViecSoi: conViecSoi(tienDo),
+    tinhTrangQuet: await tinhTrangQuet(pool, luotId, { cfg: cfgScout, luot, bay }),
     tienDo, thoiGian: await thoiGianLuot(pool, luotId), dayDu,
     // Nhánh quét dừng theo lợi suất (AC-183): kèm lý do, để chủ biết lượt đầy đủ KHÔNG có nghĩa đã quét mọi ô.
     nhanhDungLoiSuat: dungLs.map((r) => ({ phanKhuc: r.phan_khuc || null, tuKhoa: r.tu_khoa, doSau: r.do_sau, soO: r.so_o, lyDo: 'hết lợi suất: từ khoá / tầng này không còn tìm thêm được cơ sở mới (ngưỡng ở config/scout.json maps.loi_suat)' })),

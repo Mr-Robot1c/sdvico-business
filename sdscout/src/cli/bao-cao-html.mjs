@@ -2,7 +2,8 @@
 // HÀM THUẦN: dungBaoCao(du) -> chuỗi HTML; du = kết quả của layBangScout (src/soi/bang-scout.mjs). Mọi chữ lấy từ web/Maps (tên, URL, trích) là DỮ LIỆU KHÔNG TIN CẬY: luôn qua esc(); href chỉ http/https.
 // Bản rút gọn KHÔNG có W9 và liên hệ (AC-181); bản đầy đủ (du.dayDu) có, chỉ ghi ra file quyền 600.
 import { TIEU_CHI } from '../soi/bang-scout.mjs';
-import { dongThoiGian, dongOLoi } from './lenh-xem.mjs';
+import { dongThoiGian, dongOLoi, dongChotSom } from './lenh-xem.mjs';
+import { dongTinhTrangQuet } from '../soi/tinh-trang-quet.mjs';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -22,7 +23,9 @@ export function dungBaoCao(du) {
 ${TIEU_CHI.map((m) => `<td class="num" title="${esc(b.tieuChi[m].ly_do ?? '')}">${esc(b.tieuChi[m].diem)}${b.tieuChi[m].diem === 0 && b.tieuChi[m].ly_do ? `<div class="sm muted">${esc(b.tieuChi[m].ly_do)}</div>` : ''}</td>`).join('')}
 <td class="num">${esc(b.soTrucTiep)}/${esc(b.soSuyLuan)}/${esc(b.soKhongRo)}</td><td class="sm">${esc(b.nguonThieu.join(', '))}</td>
 ${dayDu ? `<td class="sm">${(b.w9 ?? []).map((x) => `<div>${lienKet(x.link, x.gia_tri ?? x.link ?? '')}</div>`).join('')}</td><td class="sm">${(b.lienHe ?? []).map((x) => `<div>${esc(x.loai)}: ${esc(x.gia_tri)}${x.chiNguoiGoi ? ' <b>[chỉ người gọi]</b>' : ''}</div>`).join('')}</td>` : ''}</tr>`).join('');
-  const khoiNhan = nhan ? `<div class="note" role="status"><b>${esc(nhan)}</b>: còn ${tienDo.nhanhConLai} nhánh quét, ${tienDo.soiDo} doanh nghiệp soi dở, ${tienDo.choSoi} chờ soi.
+  const chotSom = luot.trangThai === 'Chốt sớm' || String(nhan ?? '').startsWith('đang chốt');
+  const khoiChot = chotSom ? `<div class="note" role="status">${dongChotSom(du).map((d, i) => (i === 0 ? `<b>${esc(d.replace(/^\*\*\* | \*\*\*$/g, ''))}</b>` : `<div>${esc(d)}</div>`)).join('')}</div>` : '';
+  const khoiNhan = chotSom ? khoiChot : nhan ? `<div class="note" role="status"><b>${esc(nhan)}</b>: còn ${tienDo.nhanhConLai} nhánh quét, ${tienDo.soiDo} doanh nghiệp soi dở, ${tienDo.choSoi} chờ soi.
 <table class="mini"><thead><tr><th>Phân khúc</th><th class="num">Nhánh quét còn lại</th><th class="num">Soi dở</th><th class="num">Chờ soi</th></tr></thead><tbody>${Object.entries(tienDo.theoPhanKhuc).map(([k, v]) => `<tr><td>${esc(k || '(không phân khúc)')}</td><td class="num">${v.nhanhConLai}</td><td class="num">${v.soiDo}</td><td class="num">${v.choSoi}</td></tr>`).join('')}</tbody></table></div>` : '';
   const ds = (tieuDe, mang, cot) => (mang.length ? `<div class="card"><h2>${esc(tieuDe)} (${mang.length})</h2><ul>${mang.map((x) => `<li><b>${esc(x.ten)}</b> — ${esc(cot(x))}</li>`).join('')}</ul></div>` : '');
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -47,8 +50,9 @@ ${cho.length ? `<div class="note" role="status"><b>${cho.length} doanh nghiệp 
 <div class="tiles"><div class="tile"><b>${dem(bang, 'A')}</b><span>hạng A</span></div><div class="tile"><b>${dem(bang, 'B')}</b><span>hạng B</span></div><div class="tile"><b>${dem(bang, 'C')}</b><span>hạng C</span></div>
 <div class="tile"><b>${chuaDuDuLieu.length}</b><span>chưa đủ dữ liệu</span></div><div class="tile"><b>${khongNhan.length}</b><span>không nhận</span></div><div class="tile"><b>${daLoai.length}</b><span>đã loại</span></div></div>
 ${nhanhDungLoiSuat.length ? `<div class="note"><b>Nhánh quét dừng theo lợi suất</b> (đầy đủ không có nghĩa đã quét mọi ô):<ul>${nhanhDungLoiSuat.map((x) => `<li>${esc(x.phanKhuc ?? '-')} / "${esc(x.tuKhoa)}" / tầng ${esc(x.doSau)}: ${esc(x.soO)} ô — ${esc(x.lyDo)}</li>`).join('')}</ul></div>` : ''}
-${dongOLoi(tienDo, luot.id).map((d) => `<div class="note" role="status">${esc(d)}</div>`).join('')}
-<div class="card"><h2>Thời gian</h2>${dongThoiGian(thoiGian).map((d) => `<div>${esc(d)}</div>`).join('')}</div>
+${chotSom ? '' : dongOLoi(tienDo, luot.id).map((d) => `<div class="note" role="status">${esc(d)}</div>`).join('')}
+<div class="card"><h2>Thời gian</h2>${dongThoiGian(thoiGian, chotSom).map((d) => `<div>${esc(d)}</div>`).join('')}</div>
+<div class="card"><h2>Tình trạng quét</h2>${du.tinhTrangQuet ? dongTinhTrangQuet(du.tinhTrangQuet).map((d) => `<div class="sm">${esc(d)}</div>`).join('') : ''}</div>
 <div class="card"><h2>Bảng xếp hạng ${bang.length} doanh nghiệp đã chấm</h2><p class="sm muted" style="margin:0 0 8px">Điểm 0 ghi rõ vì sao: "không rõ" = đã tìm, không thấy; "nguồn chưa mở" = nguồn chưa được code, chưa kiểm được. Trực tiếp / suy luận / không rõ = số kết luận theo mức chứng cứ.</p>
 <div class="tw" tabindex="0" role="region" aria-label="Bảng xếp hạng"><table><thead><tr><th>Hạng</th><th>Doanh nghiệp</th><th>Phân khúc</th><th class="num">Điểm</th>${TIEU_CHI.map((m) => `<th class="num">${m}</th>`).join('')}<th class="num">TT/SL/KR</th><th>Nguồn chưa kiểm được</th>${dayDu ? '<th>W9</th><th>Liên hệ</th>' : ''}</tr></thead><tbody>${hang}</tbody></table></div></div>
 ${ds('Chưa đủ dữ liệu', chuaDuDuLieu, (x) => `thiếu ${x.dieuKienThieu.join(', ') || '?'}`)}

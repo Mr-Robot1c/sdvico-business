@@ -48,7 +48,7 @@ async function thucHienXoa(pool, { khoaHmac, thuMucAnh, thuMucXuat, nhanLuc, gia
       const { rows: lh } = await c.query('SELECT gia_tri FROM scout.lien_he WHERE co_so_id = $1', [co_so_id]);
       for (const l of lh) hashes.add(dauBam(l.gia_tri, khoaHmac));
       soXoa += (await c.query('DELETE FROM scout.lien_he WHERE co_so_id = $1', [co_so_id])).rowCount;
-      await c.query('UPDATE scout.co_so SET co_khong_lien_he = true, cap_nhat_luc = now() WHERE id = $1', [co_so_id]);
+      await c.query('UPDATE scout.co_so SET co_khong_lien_he = true, co_sdt_the = NULL, cap_nhat_luc = now() WHERE id = $1', [co_so_id]);
       if (thuMucAnh) rmSync(join(thuMucAnh, String(co_so_id)), { recursive: true, force: true });
     }
     if (dnIds.length) await lanCoKhongLienHe(c, dnIds); // doanh nghiệp còn nguyên bản ghi, chỉ ẩn (Đã loại L4)

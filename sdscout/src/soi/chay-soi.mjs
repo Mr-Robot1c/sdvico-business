@@ -19,7 +19,8 @@ import { soiWeb } from './soi-web.mjs';
 import { chayBuocAi, kiemTranAi, TranAiError } from './buoc-ai.mjs';
 import { NGUON_CHUA_MO_LAT_1 } from './diem-scout.mjs';
 import { taoHoSoSoi, datTrangThaiSoi, datNguonSoi, docHoSoSoi, xetVaLuuCongLoc, chamHoSo, ghiKetLuanMaps } from './luu-soi.mjs';
-import { dsDoanhNghiepTrongLuot, xetHoanTat, thoiGianLuot } from './tien-do.mjs';
+import { dsDoanhNghiepTrongLuot, xetKetThuc, thoiGianLuot } from './tien-do.mjs';
+import { bacTheoDoanhNghiep } from '../tim/bac-uu-tien.mjs';
 
 const GUI = 'soi';
 const LOAI_AI = ['ai_tin_tuyen_dung_web', 'ai_trang_web'];
@@ -178,6 +179,7 @@ export async function chaySoi(pool, { luotId = null, toiDaPhut = null, moi = {} 
     E.khoaW4 = (fn) => khoa.giu('w4', fn);
     const lanChayId = await moLanChay(pool, luot.id, GUI);
     let lyDoDung = 'hết doanh nghiệp cần soi';
+    let maLyDoSoi = 'het_viec'; // 'het_viec' | 'tran_ai' | 'dung_khan' | 'het_gio' | 'cho_thu_lai'
     const kqRun = { soiXong: 0, loi: 0, choThuLai: 0 };
     try {
       E.tb = await (moi.taoTrinhDuyet ?? trinhDuyetMacDinh)(cfg);
@@ -192,7 +194,10 @@ export async function chaySoi(pool, { luotId = null, toiDaPhut = null, moi = {} 
         await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'gom', noiDung: `gom ${chuaGom.length} cơ sở thành ${dsGom.length} doanh nghiệp` });
       }
 
-      const hangDoi = (await dsDoanhNghiepTrongLuot(pool, luot.id)).filter((d) => d.giai_doan !== 'xong').map((d) => ({ dn: d, denLuc: Date.parse(d.nguon?.hen_lai_luc ?? '') || 0 }));
+      // R112: hàng chờ soi theo bậc ưu tiên — doanh nghiệp có cơ sở bậc A trước (Array.sort ổn định: cùng bậc giữ thứ tự mã doanh nghiệp)
+      const bacDn = await bacTheoDoanhNghiep(pool, luot.id, cfg.ten_mien_nen_tang);
+      const hangDoi = (await dsDoanhNghiepTrongLuot(pool, luot.id)).filter((d) => d.giai_doan !== 'xong').map((d) => ({ dn: d, denLuc: Date.parse(d.nguon?.hen_lai_luc ?? '') || 0 }))
+        .sort((a, b) => (bacDn.get(Number(a.dn.id)) ?? 1) - (bacDn.get(Number(b.dn.id)) ?? 1));
       const daThu = new Set(); // doanh nghiệp đã xử lý trong lần chạy này (lỗi không lặp vô hạn)
       let dungKhan = false;
 
@@ -226,8 +231,8 @@ export async function chaySoi(pool, { luotId = null, toiDaPhut = null, moi = {} 
           } catch (e) {
             const hs = (await pool.query('SELECT id FROM scout.ho_so_soi WHERE doanh_nghiep_id = $1 AND luot_id = $2 ORDER BY lan DESC LIMIT 1', [dn.id, luot.id])).rows[0];
             if (hs) await datTrangThaiSoi(pool, hs.id, 'soi dở').catch(() => {}); // soi tiếp được ở lần sau (buoc_da_xong giữ nguyên)
-            if (e instanceof TranAiError) { dungKhan = true; lyDoDung = `${e.message}: dừng lần chạy, doanh nghiệp còn lại soi tiếp từ hôm sau (F-12)`; await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'tran_ai', muc: 'canh_bao', noiDung: e.message }); return; }
-            if (e instanceof DungKhanError) { dungKhan = true; lyDoDung = 'công tắc dừng khẩn'; await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'dung_khan', muc: 'canh_bao', noiDung: 'dừng vì công tắc dừng khẩn' }); return; }
+            if (e instanceof TranAiError) { dungKhan = true; maLyDoSoi = 'tran_ai'; lyDoDung = `${e.message}: dừng lần chạy, doanh nghiệp còn lại soi tiếp từ hôm sau (F-12)`; await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'tran_ai', muc: 'canh_bao', noiDung: e.message }); return; }
+            if (e instanceof DungKhanError) { dungKhan = true; maLyDoSoi = 'dung_khan'; lyDoDung = 'công tắc dừng khẩn'; await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'dung_khan', muc: 'canh_bao', noiDung: 'dừng vì công tắc dừng khẩn' }); return; }
             kqRun.loi++;
             await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'soi_loi', muc: 'loi', noiDung: `doanh nghiệp ${dn.id}: ${String(e.message).split('\n')[0].slice(0, 160)}` });
           }
@@ -237,13 +242,15 @@ export async function chaySoi(pool, { luotId = null, toiDaPhut = null, moi = {} 
     } finally {
       await Promise.resolve(E.tb?.dong?.()).catch(() => {});
     }
-    const { hoanTat, tienDo } = await xetHoanTat(pool, luot.id);
+    const { hoanTat, chotSom, vuaDuMucTieu, tienDo } = await xetKetThuc(pool, luot.id);
     if (hoanTat) lyDoDung = 'lượt đầy đủ: Hoàn tất';
+    else if (chotSom) lyDoDung = 'lượt Chốt sớm (đã soi nốt doanh nghiệp đã gom)';
+    else if (vuaDuMucTieu) lyDoDung = 'đủ mục tiêu kết quả: ngừng Maps, soi nốt doanh nghiệp đã gom';
     else if (lyDoDung === 'hết doanh nghiệp cần soi' && !tienDo.dayDu) lyDoDung = `chưa đầy đủ: còn ${tienDo.nhanhConLai} nhánh quét, ${tienDo.soiDo} soi dở, ${tienDo.choSoi} chờ soi, ${tienDo.coSoChuaTim} cơ sở chưa tìm xong${tienDo.nhanhLoi ? `, ${tienDo.nhanhLoi} ô quét lỗi (xử lý: scout luot dat-lai-o-loi ${luot.id}, rồi scout chay tim)` : ''}`;
     await dongLanChay(pool, lanChayId, lyDoDung);
     const thoiGian = await thoiGianLuot(pool, luot.id);
     if (thoiGian?.vuotMucTieu) await ghiNhatKy(pool, { luotId: luot.id, agent: GUI, loai: 'vuot_muc_tieu', noiDung: `vượt thời gian mục tiêu ${thoiGian.mucTieuPhut} phút (thực tế ${thoiGian.thucTePhut}); lượt chạy tiếp tới khi đầy đủ, không đổi trạng thái vì thời gian` });
-    return { luotId: luot.id, lyDoDung, ...kqRun, hoanTat, tienDo, thoiGian };
+    return { luotId: luot.id, lyDoDung, maLyDo: maLyDoSoi, ...kqRun, hoanTat, chotSom, tienDo, thoiGian };
   } finally {
     await khoaAdv.query(`SELECT pg_advisory_unlock(hashtext('scout.chay.soi'))`).catch(() => {});
     khoaAdv.release();

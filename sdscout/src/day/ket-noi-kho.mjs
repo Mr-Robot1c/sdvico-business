@@ -1,11 +1,14 @@
 // Nối kho của trang (ADR 0005 D5): role `trang_day`, TLS kiểm chứng chỉ, một kết nối, giao dịch dài được.
 // Bí mật chỉ đến từ biến môi trường `SCOUT_TRANG_*` (nạp từ file env ngoài repo); KHÔNG tự sinh mật khẩu (35 X-3), KHÔNG in giá trị nào.
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
 // Lỗi mà thông điệp do CHÍNH code này viết (không chứa dữ liệu hay bí mật) → in được nguyên văn.
 export class LoiNghiepVu extends Error { constructor(msg, ma = 1) { super(msg); this.name = 'LoiNghiepVu'; this.maThoat = ma; } }
 
 export const TEN_BIEN_BAT_BUOC = ['SCOUT_TRANG_DB_HOST', 'SCOUT_TRANG_DB_NAME', 'SCOUT_TRANG_DAY_PASSWORD'];
+/** Pooler của Supabase (Supavisor): tên đăng nhập có dạng `<role>.<mã dự án>`, và không dựa vào tham số khởi động của phiên. */
+export const laPoolerSupabase = (h) => /\.pooler\.supabase\.com$/i.test(h);
 const VONG_LAP = new Set(['127.0.0.1', 'localhost', '::1']);
 
 /** @returns cấu hình `pg`. Thiếu biến → ném LoiNghiepVu chỉ nêu TÊN biến (không bao giờ nêu giá trị). */
@@ -15,12 +18,24 @@ export function cauHinhKetNoiKho(env = process.env) {
   const port = env.SCOUT_TRANG_DB_PORT === undefined ? 5432 : Number(env.SCOUT_TRANG_DB_PORT);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new LoiNghiepVu('SCOUT_TRANG_DB_PORT không phải số cổng hợp lệ.');
   const host = env.SCOUT_TRANG_DB_HOST;
-  return {
-    host, port, database: env.SCOUT_TRANG_DB_NAME, user: 'trang_day', password: env.SCOUT_TRANG_DAY_PASSWORD,
+  // Tuỳ chọn (không phá cấu hình cũ): SCOUT_TRANG_DAY_USER = tên đăng nhập đầy đủ qua pooler (vd `trang_day.<mã dự án>`; mặc định `trang_day`);
+  // SCOUT_TRANG_DB_CA_FILE = đường dẫn file PEM chứng chỉ gốc của máy chủ kho (Supabase dùng CA riêng). Vẫn kiểm chứng chỉ + tên máy chủ.
+  const user = env.SCOUT_TRANG_DAY_USER || 'trang_day';
+  if (!/^trang_day(\.[A-Za-z0-9_-]{1,64})?$/.test(user)) throw new LoiNghiepVu('SCOUT_TRANG_DAY_USER phải là `trang_day` hoặc `trang_day.<mã dự án>`.');
+  let ca;
+  if (env.SCOUT_TRANG_DB_CA_FILE) {
+    try { ca = readFileSync(env.SCOUT_TRANG_DB_CA_FILE, 'utf8'); } catch { throw new LoiNghiepVu('Không đọc được file ở SCOUT_TRANG_DB_CA_FILE.'); }
+    if (!ca.includes('BEGIN CERTIFICATE')) throw new LoiNghiepVu('File ở SCOUT_TRANG_DB_CA_FILE không phải chứng chỉ PEM.');
+  }
+  const cauHinh = {
+    host, port, database: env.SCOUT_TRANG_DB_NAME, user, password: env.SCOUT_TRANG_DAY_PASSWORD,
     // Ra mạng: PHẢI TLS và kiểm chuỗi chứng chỉ + tên máy chủ. Chỉ máy chủ vòng lặp (Postgres dev ở ops/docker-compose.trang-dev.yml) được bỏ TLS.
-    ssl: VONG_LAP.has(host) ? false : { rejectUnauthorized: true },
-    max: 1, statement_timeout: 60000, connectionTimeoutMillis: 15000, options: '-c timezone=Asia/Ho_Chi_Minh'
+    ssl: VONG_LAP.has(host) ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+    max: 1, connectionTimeoutMillis: 15000
   };
+  // Qua pooler Supabase: múi giờ và statement_timeout do ROLE đặt (web/kho/supabase-khoi-tao.sql), không gửi tham số khởi động.
+  if (!laPoolerSupabase(host)) Object.assign(cauHinh, { statement_timeout: 60000, options: '-c timezone=Asia/Ho_Chi_Minh' });
+  return cauHinh;
 }
 
 export function moKho(env = process.env) {

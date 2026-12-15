@@ -6,6 +6,10 @@ import { tenChuanHoa } from '../chung/chuan-hoa.mjs';
 import { loaiHinhTrongNganh } from './doc-maps.mjs';
 import { ngayVn } from '../chung/gio-vn.mjs';
 import { dieuThieuDeMoLuotScout } from '../chung/cau-hinh.mjs';
+import { chuanMucTieu, mucTieuMacDinh, soVn } from '../chung/muc-tieu.mjs';
+import { ghiNhatKy } from '../chung/nhat-ky.mjs';
+import { coSdtTheTuThe } from './bac-uu-tien.mjs';
+import { congBiChan } from './cong-bi-chan.mjs';
 
 export function laTrungLuotHomNay(e) {
   return e.code === '23505' && e.constraint === 'mot_luot_moi_khu_vuc_moi_ngay';
@@ -18,8 +22,13 @@ export function thoiDiemSomNhatMoLuot(bay = new Date()) {
 
 // Mọi lượt là lượt scout (F-002; bộ chấm cũ F-001 đã gỡ, QD-030). Ngành chưa có phân khúc / nhóm ngành thì TỪ CHỐI. Guard đặt Ở ĐÂY, hàm dùng chung (AC-191):
 // ngành thiếu điều kiện thì từ chối trước mọi INSERT, nên không có lượt, không có ô, không có truy vấn Maps.
-export async function moLuot(pool, { nganh, khuVuc, cfgNganh, cfgKhuVuc, cfgScout, mucTieuPhut = null }) {
+// mucTieu (R114, R116): undefined = lấy từ config `muc_tieu_ket_qua`; null = KHÔNG mục tiêu (chạy tới đầy đủ); { so, diem? } = chủ đưa (điểm bỏ trống = điểm trong config).
+export async function moLuot(pool, { nganh, khuVuc, cfgNganh, cfgKhuVuc, cfgScout, mucTieuPhut = null, mucTieu = undefined, bay = new Date() }) {
   const m = cfgScout.maps;
+  const bayLuc = bay; // nhật ký theo đúng đồng hồ của lệnh (test: đồng hồ giả)
+  const mt = mucTieu === undefined ? mucTieuMacDinh(cfgScout) : mucTieu === null ? null : chuanMucTieu(mucTieu, cfgScout);
+  const cong = await congBiChan(pool, cfgScout, bay); // P-75: mở lượt (kể cả khu vực khác) KHÔNG phải đường vòng qua mốc bị chặn
+  if (cong.dong && cong.phan === 'i') throw new Error(`TỪ CHỐI: ${cong.lyDo}.`);
   if (cfgNganh.phan_khuc === undefined) throw new Error(`TỪ CHỐI: ngành "${nganh}" chưa có "phan_khuc" trong config/nganh/${nganh}.json: chỉ mở được lượt scout (bộ chấm cũ đã gỡ, QD-030). Chủ khai phân khúc + nhóm ngành rồi mở lại.`);
   const thieu = dieuThieuDeMoLuotScout(cfgNganh);
   if (thieu.length) throw new Error(`TỪ CHỐI: ngành "${nganh}" chưa đủ điều kiện mở lượt scout, còn thiếu: ${thieu.join('; ')}. Chủ khai trong config/nganh/${nganh}.json rồi mở lại.`);
@@ -30,8 +39,8 @@ export async function moLuot(pool, { nganh, khuVuc, cfgNganh, cfgKhuVuc, cfgScou
   try {
     return await giaoDich(pool, async (c) => {
       const { rows } = await c.query(
-        `INSERT INTO scout.luot_tim (nganh, khu_vuc, tu_khoa, bo_cham, muc_tieu_phut, pham_vi) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [nganh, khuVuc, JSON.stringify(cfgNganh.tu_khoa_maps), 'scout', mucTieuPhut, JSON.stringify({ khu_vuc: khuVuc, phan_khuc: cfgNganh.phan_khuc.map((p) => p.ma) })]
+        `INSERT INTO scout.luot_tim (nganh, khu_vuc, tu_khoa, bo_cham, muc_tieu_phut, pham_vi, muc_tieu_so, muc_tieu_diem) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [nganh, khuVuc, JSON.stringify(cfgNganh.tu_khoa_maps), 'scout', mucTieuPhut, JSON.stringify({ khu_vuc: khuVuc, phan_khuc: cfgNganh.phan_khuc.map((p) => p.ma) }), mt?.so ?? null, mt?.diem ?? null]
       );
       const luotId = rows[0].id;
       for (const { tuKhoa, phanKhuc } of truyVan) {
@@ -43,7 +52,8 @@ export async function moLuot(pool, { nganh, khuVuc, cfgNganh, cfgKhuVuc, cfgScou
           );
         }
       }
-      return { luotId, soO: goc.length * truyVan.length, boCham: 'scout' };
+      await ghiNhatKy(c, { luotId, agent: 'cli', loai: 'luot_mo', luc: bayLuc, noiDung: `mở lượt ${luotId}: ${nganh} / ${khuVuc}${mt ? `, mục tiêu kết quả ${mt.so} doanh nghiệp từ ${soVn(mt.diem)} điểm` : ', không mục tiêu kết quả (chạy tới đầy đủ)'}` }); // lệnh của chủ: mở khoá cổng bị chặn (P-75 ii)
+      return { luotId, soO: goc.length * truyVan.length, boCham: 'scout', mucTieu: mt };
     });
   } catch (e) {
     if (laTrungLuotHomNay(e)) {
@@ -70,7 +80,8 @@ export async function chiaOCon(c, o, cfgKhuVuc, cfgScout) {
 }
 
 // Lưu một thẻ danh sách. Trả về 'moi' | 'cu' | 'ngoai_khu_vuc' | 'chua_ro_khu_vuc' (R36).
-export async function luuTheDanhSach(pool, luotId, the, { cfgNganh, cfgKhuVuc, nganh, khuVuc, phanKhuc = null }) {
+export async function luuTheDanhSach(pool, luotId, the, { cfgNganh, cfgKhuVuc, nganh, khuVuc, phanKhuc = null, tuKhoa = null }) {
+  const coSdtThe = coSdtTheTuThe(the.sdtThe); // P-77: CHỈ cờ có / không; chuỗi số của thẻ không đi tiếp
   return giaoDich(pool, async (c) => {
     if (the.lat == null || the.lng == null) {
       // R36: chỉ mã địa điểm + lý do; không tên/địa chỉ/toạ độ/liên hệ
@@ -88,22 +99,23 @@ export async function luuTheDanhSach(pool, luotId, the, { cfgNganh, cfgKhuVuc, n
     else if (trongNganh === false) { trangThai = 'Đã loại'; lyDo = 'ngoài ngành'; }
     const r = await c.query(
       `INSERT INTO scout.co_so (ma_dia_diem_maps, place_id, ten, ten_chuan_hoa, loai_hinh, link_maps, lat, lng, web_url,
-                               diem_sao, so_danh_gia, nganh, khu_vuc, luot_dau_tien_id, trang_thai, ly_do_loai, truong_ghi_chu)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb)
+                               diem_sao, so_danh_gia, nganh, khu_vuc, luot_dau_tien_id, trang_thai, ly_do_loai, truong_ghi_chu, co_sdt_the)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb,$19)
        ON CONFLICT (ma_dia_diem_maps) DO UPDATE SET
          truong_ghi_chu = CASE WHEN $18::boolean THEN scout.co_so.truong_ghi_chu || '{"maps_tam_dong": true}'::jsonb ELSE scout.co_so.truong_ghi_chu END, -- chỉ trang chi tiết (luuChiTiet) mới gỡ cờ
          diem_sao = COALESCE(EXCLUDED.diem_sao, scout.co_so.diem_sao),
          so_danh_gia = COALESCE(EXCLUDED.so_danh_gia, scout.co_so.so_danh_gia),
          web_url = COALESCE(scout.co_so.web_url, EXCLUDED.web_url),
          place_id = COALESCE(scout.co_so.place_id, EXCLUDED.place_id),
+         co_sdt_the = COALESCE(scout.co_so.co_sdt_the, false) OR EXCLUDED.co_sdt_the, -- có số ở BẤT KỲ lần thấy thẻ nào thì là có
          cap_nhat_luc = now()
        RETURNING id, (xmax = 0) AS moi_chen`,
       [the.ma, the.placeId, the.ten, tenChuanHoa(the.ten), the.loaiHinh, the.link, the.lat, the.lng, the.web,
-       the.diemSao, the.soDanhGia, nganh, khuVuc, luotId, trangThai, lyDo, JSON.stringify(the.tamDongCua ? { maps_tam_dong: true } : {}), !!the.tamDongCua]
+       the.diemSao, the.soDanhGia, nganh, khuVuc, luotId, trangThai, lyDo, JSON.stringify(the.tamDongCua ? { maps_tam_dong: true } : {}), !!the.tamDongCua, coSdtThe]
     );
     const { id, moi_chen: moi } = r.rows[0];
     // AC-2: unique (cơ sở, lượt); "mới" = dòng co_so chưa có trước lượt này (giữ giá trị của lần thấy đầu trong lượt)
-    await c.query('INSERT INTO scout.co_so_luot (co_so_id, luot_id, la_moi, phan_khuc) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [id, luotId, moi, phanKhuc]);
+    await c.query('INSERT INTO scout.co_so_luot (co_so_id, luot_id, la_moi, phan_khuc, tu_khoa) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [id, luotId, moi, phanKhuc, tuKhoa]); // từ khoá ĐẦU TIÊN tìm thấy (R119)
     return moi ? 'moi' : 'cu';
   });
 }
@@ -179,11 +191,21 @@ export async function hangDoiCoSo(pool, luotId, ngayCu, gioiHan = 1, loaiTru = [
   return rows;
 }
 
-export async function demNhatKy(pool, loai, { gan }) {
-  const dieuKien = gan === 'gio' ? `tao_luc > now() - interval '1 hour'`
-    : `(tao_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
-  const { rows } = await pool.query(`SELECT count(*)::int AS n FROM scout.nhat_ky WHERE loai = $1 AND ${dieuKien}`, [loai]);
+// luc (Date, tuỳ chọn): "bây giờ" của đồng hồ giả (vòng chạy nền / test); mặc định giờ DB. Trần đếm CHUNG mọi lượt (R33).
+export async function demNhatKy(pool, loai, { gan, luc = null }) {
+  const dieuKien = gan === 'gio' ? `tao_luc > COALESCE($2::timestamptz, now()) - interval '1 hour' AND tao_luc <= COALESCE($2::timestamptz, now())`
+    : `(tao_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = (COALESCE($2::timestamptz, now()) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+  const { rows } = await pool.query(`SELECT count(*)::int AS n FROM scout.nhat_ky WHERE loai = $1 AND ${dieuKien}`, [loai, luc]);
   return rows[0].n;
+}
+
+// Số ms nữa trần truy vấn mỗi giờ mở lại: khi nhật ký truy vấn của 60 phút gần nhất tụt xuống dưới `tran`. 0 nếu đang chưa chạm trần.
+export async function msToiKhiTranTruyVanMo(pool, tran, luc = null) {
+  const { rows } = await pool.query(
+    `SELECT tao_luc FROM scout.nhat_ky WHERE loai = 'truy_van' AND tao_luc > COALESCE($1::timestamptz, now()) - interval '1 hour' AND tao_luc <= COALESCE($1::timestamptz, now()) ORDER BY tao_luc DESC LIMIT $2`, [luc, tran]);
+  if (rows.length < tran) return 0;
+  const bay = luc ? luc.getTime() : Date.now();
+  return Math.max(0, rows[tran - 1].tao_luc.getTime() + 3600_000 - bay + 1000);
 }
 
 // ba-spec §6.5: chủ khôi phục cơ sở Đã loại. Cờ khoi_phuc ngăn máy loại lại vì cùng lý do "ngoài ngành" khi đọc chi tiết.
